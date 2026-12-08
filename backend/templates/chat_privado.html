@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Chat con {{ otro_nombre }}{% endblock %}
+{% block content %}
+<section class="private-chat-page">
+  <div class="private-chat-header"><a class="chat-back" href="{{ url_for('mensajes') }}">←</a><div class="chat-avatar">🐾</div><div><h1>{{ otro_nombre }}</h1><p>{% if chat.nombre_mascota %}Conversación sobre {{ chat.nombre_mascota }}{% else %}Chat privado PetHub{% endif %}</p></div></div>
+  <div class="private-chat-note">🔒 Conversación privada entre cuentas. Evita compartir datos personales sensibles.</div>
+  <div class="private-chat-messages" id="chat-messages">
+    {% for m in mensajes_chat %}
+      <div class="private-message {% if m.id_usuario == user.id_usuario %}private-message-mine{% endif %}"><div class="private-message-bubble"><p>{{ m.mensaje }}</p><time>{{ m.fecha[:16].replace('T',' ') }}</time></div></div>
+    {% else %}
+      <div class="private-chat-empty">Todavía no hay mensajes. Puedes iniciar la conversación aquí.</div>
+    {% endfor %}
+  </div>
+  <form method="post" class="private-chat-compose" id="private-chat-form"><textarea name="mensaje" maxlength="2000" rows="2" required placeholder="Escribe un mensaje…"></textarea><button class="btn btn-primary" type="submit" aria-label="Enviar mensaje">Enviar ➤</button></form>
+</section>
+<script>
+const chatArea=document.getElementById('chat-messages');if(chatArea)chatArea.scrollTop=chatArea.scrollHeight;
+let lastMessageId={{ mensajes_chat[-1].id_mensaje if mensajes_chat else 0 }};
+const seenMessageIds=new Set({% for m in mensajes_chat %} [{{ m.id_mensaje }}],{% endfor %});
+// SSE (Server-Sent Events): los mensajes nuevos llegan por una conexión abierta,
+// sin que el navegador tenga que hacer fetch cada cierto intervalo.
+const streamUrl='{{ url_for("chat_stream",cid=chat.id_conversacion) }}?after='+lastMessageId;
+let chatStream=null;
+if(window.EventSource){
+  chatStream=new EventSource(streamUrl);
+  chatStream.onmessage=function(event){try{const m=JSON.parse(event.data);if(seenMessageIds.has(m.id_mensaje))return;seenMessageIds.add(m.id_mensaje);const row=document.createElement('div');row.className='private-message '+(m.id_usuario=== {{ user.id_usuario }} ? 'private-message-mine':'');const bubble=document.createElement('div');bubble.className='private-message-bubble';const body=document.createElement('p');body.textContent=m.mensaje;const time=document.createElement('time');time.textContent=(m.fecha||'').slice(0,16).replace('T',' ');bubble.append(body,time);row.append(bubble);chatArea.append(row);lastMessageId=m.id_mensaje;chatArea.scrollTop=chatArea.scrollHeight;}catch(e){console.warn('Evento de chat inválido',e);}};
+  chatStream.onerror=function(){/* EventSource reconecta automáticamente */};
+}else{console.warn('Este navegador no soporta EventSource.');}
+const chatForm=document.getElementById('private-chat-form');
+if(chatForm){chatForm.addEventListener('submit',async(ev)=>{ev.preventDefault();const input=chatForm.querySelector('textarea');const message=input.value.trim();if(!message)return;const button=chatForm.querySelector('button');button.disabled=true;try{const response=await fetch(chatForm.action||location.href,{method:'POST',headers:{'X-Requested-With':'fetch'},body:new FormData(chatForm)});if(!response.ok){const err=await response.json().catch(()=>({error:'No se pudo enviar.'}));alert(err.error||'No se pudo enviar el mensaje.');return;}const data=await response.json();const row=document.createElement('div');row.className='private-message private-message-mine';const bubble=document.createElement('div');bubble.className='private-message-bubble';const body=document.createElement('p');body.textContent=data.mensaje||message;const time=document.createElement('time');time.textContent=(data.fecha||new Date().toISOString()).slice(0,16).replace('T',' ');bubble.append(body,time);row.append(bubble);chatArea.append(row);if(data.id_mensaje){lastMessageId=Math.max(lastMessageId,data.id_mensaje);seenMessageIds.add(data.id_mensaje);}input.value='';chatArea.scrollTop=chatArea.scrollHeight;}catch(err){alert('No se pudo conectar. Intenta nuevamente.');}finally{button.disabled=false;input.focus();}});}
+
+</script>
+{% endblock %}

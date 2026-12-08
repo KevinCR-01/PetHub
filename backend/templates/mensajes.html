@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Mensajes{% endblock %}
+{% block content %}
+<section class="inbox-page">
+  <div class="inbox-heading"><div><p class="eyebrow">COMUNIDAD PETHUB</p><h1>💬 Tus conversaciones</h1><p class="hint">Habla directamente con las personas que publicaron avisos.</p></div></div>
+  {% if chats %}
+    <div class="chat-list">
+      {% for c in chats %}
+        <a class="chat-list-card" href="{{ url_for('chat_privado', id_conversacion=c.id_conversacion) }}">
+          <div class="chat-avatar">🐾</div>
+          <div class="chat-list-main"><strong>{{ c.otra_persona }}</strong><span class="chat-context">{% if c.nombre_mascota %}Sobre: {{ c.nombre_mascota }}{% else %}Conversación PetHub{% endif %}</span><p>{{ c.ultimo_mensaje or 'Conversación iniciada. ¡Saluda!' }}</p></div>
+          <div class="chat-list-date">{{ (c.fecha_ultimo or c.fecha_creacion)[:16].replace('T',' ') }} <span>›</span></div>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-chat-state"><div class="empty-chat-icon">💬</div><h2>Aún no tienes conversaciones</h2><p>Entra a un reporte y pulsa “Enviar mensaje privado al autor” para comenzar.</p><a class="btn btn-primary" href="{{ url_for('index') }}">Ver reportes</a></div>
+  {% endif %}
+</section>
+{% endblock %}

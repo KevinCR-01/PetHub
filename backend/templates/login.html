@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Iniciar sesión<style>.password-field{display:flex;gap:6px}.password-field input{flex:1;min-width:0}.password-toggle{border:1px solid #d8e0e8;background:#fff;border-radius:9px;padding:0 12px;cursor:pointer}</style>
+{% endblock %}
+
+{% block content %}
+<div class="form-card">
+  <h1>Iniciar sesión</h1>
+  <p class="subtitle">Entra con tu correo y contraseña.</p>
+
+  <form method="post" class="form">
+    <label>Correo electrónico
+      <input type="email" name="correo" required placeholder="tu@correo.com">
+    </label>
+    <label>Contraseña
+      <div class="password-field"><input id="login-password" type="password" name="contrasena" required autocomplete="current-password"><button type="button" class="password-toggle" aria-label="Mostrar contraseña" onclick="const i=document.getElementById('login-password');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'">👁</button></div>
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+  </form>
+  <p class="form-footer"><a href="{{ url_for('recuperar_clave') }}">¿Olvidaste tu contraseña?</a></p><p class="form-footer">¿No tienes cuenta? <a href="{{ url_for('registro') }}">Regístrate</a></p>
+</div>
+<style>.password-field{display:flex;gap:6px}.password-field input{flex:1;min-width:0}.password-toggle{border:1px solid #d8e0e8;background:#fff;border-radius:9px;padding:0 12px;cursor:pointer}</style>
+{% endblock %}

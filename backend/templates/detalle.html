@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}{{ reporte.nombre_mascota or reporte.especie }}{% endblock %}
+
+{% block content %}
+<article class="detalle">
+  <div class="detalle-header">
+    <span class="badge badge-{{ reporte.tipo }}">{{ reporte.tipo }}</span>
+    <span class="estado estado-{{ reporte.estado }}">{{ "Mascota recuperada" if reporte.recuperado else reporte.estado }}</span>
+  </div>
+
+  {% if reporte.recuperado %}<div class="recovered-banner">💚 ¡Buenas noticias! Esta mascota fue marcada como recuperada. Gracias a la comunidad por ayudar.</div>{% elif reporte.estado == 'cerrado' %}<div class="closed-banner">Este aviso está cerrado y ya no aparece en las búsquedas activas.</div>{% endif %}
+  <h1>{{ reporte.nombre_mascota or 'Sin nombre' }}</h1>
+  <p class="meta-big">{{ reporte.especie }} · {{ reporte.raza or 'raza no indicada' }} · {{ reporte.color or '—' }}</p>
+
+  <div class="detalle-grid">
+    <div class="fotos">
+      {% if fotos %}
+        {% for f in fotos %}
+          <img class="pet-detail-photo" src="{{ url_for('uploaded_file', filename=f.url) }}" alt="Foto {{ loop.index }}" loading="lazy">
+        {% endfor %}
+      {% else %}
+        <div class="no-photo grande">Sin foto disponible</div>
+      {% endif %}
+    </div>
+
+    <div class="info">
+      <dl>
+        <dt>Distrito</dt>
+        <dd>{{ reporte.distrito_nombre }}</dd>
+        {% if reporte.referencia %}
+          <dt>Referencia</dt>
+          <dd>{{ reporte.referencia }}</dd>
+        {% endif %}
+        <dt>Fecha del evento</dt>
+        <dd>{{ reporte.fecha_evento[:10] }}</dd>
+        <dt>Publicado</dt>
+        <dd>{{ reporte.fecha_publicacion[:16].replace('T', ' ') }}</dd>
+        <dt>Sexo / Edad</dt>
+        <dd>{{ reporte.sexo or '—' }} / {{ reporte.edad_aprox or '—' }}</dd>
+        <dt>Publicado por</dt>
+        <dd>{{ reporte.autor }}</dd>
+      </dl>
+
+      {% if reporte.descripcion %}
+        <h3>Descripción</h3>
+        <p>{{ reporte.descripcion }}</p>
+      {% endif %}
+      {% if user and user.id_usuario != reporte.id_usuario and reporte.estado == 'activo' %}
+        <a class="btn btn-primary btn-chat-owner" href="{{ url_for('iniciar_chat', id_reporte=reporte.id_reporte) }}">💬 Enviar mensaje privado al autor</a>
+      <p class="hint">Este mensaje abrirá una conversación privada, separada de los comentarios del aviso.</p>
+      {% endif %}
+
+
+      {% if user and (user.id_usuario == reporte.id_usuario or user.id_rol == 1) %}
+        <div class="detail-owner-actions" aria-label="Acciones del aviso">
+          <a class="btn btn-light" href="{{ url_for('editar_reporte', id_reporte=reporte.id_reporte) }}">✏️ Editar aviso</a>
+          {% if reporte.estado == 'activo' %}
+            <form class="detail-owner-action-form" method="post" action="{{ url_for('marcar_recuperado', id_reporte=reporte.id_reporte) }}" onsubmit="return confirm('¿Confirmas que la mascota ya volvió con su familia?')"><button type="submit" class="btn btn-primary">💚 Marcar como recuperada</button></form>
+            <form class="detail-owner-action-form" method="post" action="{{ url_for('cerrar', id_reporte=reporte.id_reporte) }}" onsubmit="return confirm('¿Cerrar este aviso sin marcarlo como recuperado?')"><button type="submit" class="btn btn-close-report">Cerrar aviso</button></form>
+          {% elif reporte.estado == 'cerrado' %}
+            <form class="detail-owner-action-form" method="post" action="{{ url_for('reabrir_reporte', id_reporte=reporte.id_reporte) }}" onsubmit="return confirm('¿Reabrir este aviso? Volverá a aparecer en las búsquedas.')"><button type="submit" class="btn btn-light">Reabrir aviso</button></form>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if reporte.latitud and reporte.longitud %}
+    <section class="report-location"><h3>📍 Ubicación del aviso</h3>
+      <a class="report-map-link" target="_blank" rel="noopener" href="https://www.google.com/maps?q={{ reporte.latitud }},{{ reporte.longitud }}">
+        <iframe title="Mapa de ubicación" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox={{ reporte.longitud-0.006 }}%2C{{ reporte.latitud-0.004 }}%2C{{ reporte.latitud+0.006 }}%2C{{ reporte.longitud+0.004 }}&layer=mapnik&marker={{ reporte.latitud }}%2C{{ reporte.longitud }}"></iframe><span>Ver ubicación en Google Maps ↗</span>
+      </a></section>
+  {% endif %}
+
+  {% if user and user.id_rol != 1 and user.id_usuario == reporte.id_usuario and reporte.estado == 'activo' %}
+    <section class="highlight-options-row">
+      <div class="highlight-management highlight-option">
+        <h3>⭐ Ampliación gratuita</h3>
+        {% if reporte.destacado_activo %}<p>Tu aviso está destacado. Si se aprueba una ampliación, se suman 7 días.</p>{% else %}<p>Solicita una ampliación gratuita de 7 días para mantener tu aviso destacado.</p>{% endif %}
+        <p class="hint">La solicitud requiere aprobación administrativa.</p>
+        <form method="post" action="{{ url_for('solicitar_destacado', id_reporte=reporte.id_reporte) }}"><button type="submit" class="btn btn-primary">Solicitar 7 días gratis</button></form>
+      </div>
+      <div class="vip-management highlight-option">
+        <h3>👑 Destacado VIP</h3><p>Más visibilidad para tu mascota durante 30 días. La activación se realizará cuando administración verifique el pago recibido por Yape.</p>
+        <button class="btn btn-vip" type="button" id="pethub-vip-toggle" aria-expanded="false" aria-controls="pethub-vip-pago">Obtener VIP · S/ 10</button>
+      </div>
+    </section>
+    <div class="vip-modal-backdrop" id="pethub-vip-backdrop" hidden aria-hidden="true">
+      <section class="vip-payment-panel vip-modal" id="pethub-vip-pago" role="dialog" aria-modal="true" aria-labelledby="pethub-vip-title">
+        <button class="vip-modal-close" id="pethub-vip-close" type="button" aria-label="Cerrar ventana VIP">×</button>
+        <h2 id="pethub-vip-title">👑 Destacado VIP · S/ 10.00 por 30 días</h2><p>Realiza el pago por Yape. Tu solicitud quedará pendiente hasta que administración revise el comprobante.</p>
+        <div class="vip-payment-content"><img src="{{ url_for('static', filename='img/yape_vip_qr.jpeg') }}" alt="QR de Yape para PetHub VIP"><div class="vip-payment-details"><h3>Yape · S/ 10.00 por un mes</h3><p><strong>Titular:</strong> Kevin Josue Luis Cotrina Ramos</p><p>Realiza el pago de cinco soles y luego envía la captura del comprobante.</p>
+          <form method="post" action="{{ url_for('solicitar_vip_manual',id_reporte=reporte.id_reporte) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-vip vip-whatsapp-action" type="submit">Ya pagué · Registrar solicitud y abrir WhatsApp</button></form>
+          <a class="btn btn-outline vip-home" href="{{ url_for('index') }}">Volver al inicio</a></div></div>
+      </section>
+    </div>
+    <script>
+      (function(){
+        const toggle=document.getElementById('pethub-vip-toggle');
+        const backdrop=document.getElementById('pethub-vip-backdrop');
+        const close=document.getElementById('pethub-vip-close');
+        if(!toggle || !backdrop || !close) return;
+        function openModal(){backdrop.hidden=false;backdrop.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');close.focus();document.body.classList.add('vip-modal-open');}
+        function closeModal(){backdrop.hidden=true;backdrop.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');document.body.classList.remove('vip-modal-open');toggle.focus();}
+        toggle.addEventListener('click',openModal);close.addEventListener('click',closeModal);
+        backdrop.addEventListener('click',function(e){if(e.target===backdrop)closeModal();});
+        document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!backdrop.hidden)closeModal();});
+      })();
+    </script>
+  {% endif %}
+
+  <div class="pet-photo-lightbox" id="pet-photo-lightbox" hidden aria-hidden="true"><button type="button" aria-label="Cerrar imagen">×</button><img src="" alt="Fotografía ampliada de mascota"></div>
+  <script>(function(){const box=document.getElementById('pet-photo-lightbox');if(!box)return;const img=box.querySelector('img'),btn=box.querySelector('button');function open(src,alt){img.src=src;img.alt=alt||'Fotografía ampliada';box.hidden=false;box.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';btn.focus();}function close(){box.hidden=true;box.setAttribute('aria-hidden','true');img.src='';document.body.style.overflow='';}document.querySelectorAll('.pet-detail-photo').forEach(p=>p.addEventListener('click',()=>open(p.src,p.alt)));btn.addEventListener('click',close);box.addEventListener('click',e=>{if(e.target===box)close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close();});})();</script>
+  <section class="community-comments" id="detail-comments" data-report="{{ reporte.id_reporte }}">
+    <h2>💬 Comentarios de la comunidad</h2>
+    <div class="detail-comment-list">{% for c in comentarios_publicos %}<div class="community-post" data-comment-id="{{ c.id_comentario }}"><span class="comment-avatar">{% if c.foto %}<img src="{{ url_for('uploaded_file',filename=c.foto) }}" alt="">{% else %}{{ c.autor[:1]|upper }}{% endif %}</span><div><b>{{ c.autor }}</b><small>{{ c.fecha[:16].replace('T',' ') }}</small><p>{{ c.texto }}</p></div></div>{% else %}<p class="hint">Todavía no hay comentarios públicos.</p>{% endfor %}</div>
+    {% if user and reporte.estado == 'activo' %}<form class="community-write" id="detail-comment-form" method="post" action="{{ url_for('comentar',rid=reporte.id_reporte) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><textarea name="texto" rows="2" maxlength="1000" required placeholder="Deja un comentario útil…"></textarea><button class="btn btn-primary">Comentar</button></form>{% elif not user %}<p class="hint"><a href="{{ url_for('login') }}">Inicia sesión</a> para comentar.</p>{% else %}<p class="hint">Este aviso está cerrado; los comentarios están desactivados.</p>{% endif %}
+  </section>
+  <script>
+  (()=>{
+    const form=document.getElementById('detail-comment-form'),wrap=document.querySelector('.detail-comment-list');
+    if(!wrap)return;const token={{ csrf_token|tojson }};const reportId={{ reporte.id_reporte }};
+    function addComment(c){if(wrap.querySelector(`[data-comment-id="${c.id_comentario}"]`))return;const card=document.createElement('div');card.className='community-post';card.dataset.commentId=c.id_comentario;const avatar=document.createElement('span');avatar.className='comment-avatar';if(c.foto){const im=document.createElement('img');im.src='/uploads/'+encodeURIComponent(c.foto);im.alt='';avatar.append(im);}else avatar.textContent=(c.nombre||'🐾').slice(0,1).toUpperCase();const body=document.createElement('div'),b=document.createElement('b'),small=document.createElement('small'),p=document.createElement('p');b.textContent=c.nombre;small.textContent=(c.fecha||'').slice(0,16).replace('T',' ');p.textContent=c.texto;body.append(b,small,p);card.append(avatar,body);const empty=wrap.querySelector('.hint');if(empty)empty.remove();wrap.append(card);}
+    if(form)form.addEventListener('submit',async e=>{e.preventDefault();const btn=form.querySelector('button'),area=form.querySelector('textarea');if(!area.value.trim())return;btn.disabled=true;try{const r=await fetch(form.action,{method:'POST',headers:{'X-Requested-With':'fetch','X-CSRF-Token':token},body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo comentar');addComment(d.item);area.value='';}catch(err){alert(err.message);}finally{btn.disabled=false;}});
+    async function refresh(){try{const data=await fetch(`/api/reporte/${reportId}/comentarios`).then(r=>r.json());(data.items||[]).forEach(addComment);}catch(e){}}
+    setInterval(refresh,3000);
+  })();
+  </script>
+</article>
+{% endblock %}

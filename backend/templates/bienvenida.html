@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17243a"><title>Bienvenido a PetHub</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at top,#344763,#111b2d 68%);font-family:Inter,system-ui,Segoe UI,sans-serif;color:#17243a}
+.welcome-card{width:min(100%,480px);background:#fff;border:1px solid #ead8c3;border-radius:25px;padding:34px;box-shadow:0 24px 80px #0005;text-align:center}
+.brand{font-size:2.1rem;font-weight:900;color:#b86e31;margin-bottom:8px}.paw{font-size:3rem}.welcome-card h1{font-size:1.55rem;margin:8px 0}.welcome-card p{color:#667085;line-height:1.55;margin:0 0 24px}
+.actions{display:grid;gap:12px}.action{display:block;padding:14px 18px;border-radius:12px;text-decoration:none;font-weight:800;border:1px solid #d8e0ea;color:#25344a;background:#f7f9fc}.action.primary{background:#c88743;color:#fff;border-color:#c88743}.action.guest{background:#edf2f7}.foot{font-size:.82rem;margin-top:20px!important;margin-bottom:0!important}
+</style></head>
+<body><main class="welcome-card"><div class="paw">🐾</div><div class="brand">PetHub</div><h1>¡Bienvenido a nuestra comunidad!</h1><p>Ayúdanos a encontrar mascotas perdidas y reunirlas con sus familias.</p><div class="actions"><a class="action primary" href="{{ url_for('login') }}">Iniciar sesión</a><a class="action" href="{{ url_for('registro') }}">Crear una cuenta</a><a class="action guest" href="{{ url_for('continue_as_guest') }}">Ingresar como invitado</a></div><p class="foot">Como invitado podrás ver fotografías del inicio. Para abrir avisos y utilizar las funciones de PetHub necesitarás una cuenta.</p></main></body></html>

@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Comunidad PetHub{% endblock %}
+{% block content %}
+<div class="social-layout">
+  <aside class="social-side left-side">
+    <div class="side-profile"><div class="profile-paw">🐾</div><div><strong>Comunidad PetHub</strong><small>Conectamos para ayudar</small></div></div>
+    <a class="side-link {% if not filtros.tipo %}active{% endif %}" href="{{ url_for('index') }}">🏠 <span>Inicio</span></a>
+    <a class="side-link {% if filtros.tipo == 'perdida' %}active{% endif %}" href="{{ url_for('index', tipo='perdida') }}">🔎 <span>Mascotas perdidas</span></a>
+    <a class="side-link {% if filtros.tipo == 'encontrada' %}active{% endif %}" href="{{ url_for('index', tipo='encontrada') }}">🐶 <span>Mascotas encontradas</span></a>
+    <a class="side-link {% if request.args.get('destacados') %}active{% endif %}" href="{{ url_for('index') }}#featured">⭐ <span>Publicaciones destacadas</span></a>
+    <a class="side-link" href="{{ url_for('mapa') }}">🗺️ <span>Mapa comunitario</span></a>
+    <a class="side-link" href="{{ url_for('comunidades') }}">👥 <span>Comunidades</span></a>
+    <a class="side-link {% if request.endpoint == 'mascota_virtual' %}nav-active{% endif %}" href="{{ url_for('mascota_virtual') }}">🐾 <span>Mascota virtual</span></a><a class="side-link" href="{{ url_for('tienda') }}">🛍️ <span>Tienda PetHub</span></a><a class="side-link {% if request.endpoint == 'fusiona_full' %}nav-active{% endif %}" href="{{ url_for('fusiona_full') }}">🧩 <span>Fusiona Mascotas</span></a>
+    <a class="side-link" href="{{ url_for('ranking_comunidad') }}">🏆 <span>Ranking general</span></a>
+    {% if user %}
+      <a class="side-link" href="{{ url_for('publicar') }}">➕ <span>Crear publicación</span></a>
+      <a class="side-link" href="{{ url_for('buscar') }}">🧭 <span>Afiches de búsqueda</span></a>
+    {% else %}
+      <a class="side-link" href="{{ url_for('registro') }}">👤 <span>Crear cuenta</span></a>
+    {% endif %}
+    <div class="side-note">Una comunidad puede ayudar a una mascota a volver a casa. 🧡</div>
+  </aside>
+
+
+  <section class="social-feed" id="feed">
+    <div class="feed-welcome">
+      <div><span class="eyebrow">COMUNIDAD DE AYUDA</span><h1>Una mascota puede estar cerca de volver a casa.</h1><p>Publica, comparte y revisa avisos de tu zona.</p></div>
+      <div class="welcome-emoji"><span>🐶</span><span>🐱</span><span>🐾</span></div>
+    </div>
+    <div class="compose-card">
+      <div class="compose-row"><div class="compose-avatar">{% if user %}{{ user.nombre[:1]|upper }}{% else %}🐾{% endif %}</div><a class="compose-prompt" href="{% if user %}{{ url_for('publicar') }}{% else %}{{ url_for('registro') }}{% endif %}">{% if user %}{{ user.nombre }}, ¿qué deseas reportar?{% else %}¿Viste o perdiste una mascota? Regístrate para publicar.{% endif %}</a></div>
+      <div class="compose-actions"><a href="{% if user %}{{ url_for('publicar') }}{% else %}{{ url_for('registro') }}{% endif %}">📷 Foto y reporte</a><a href="{{ url_for('index', tipo='encontrada') }}">🐾 Mascota encontrada</a><a href="{{ url_for('index', tipo='perdida') }}">🔍 Mascota perdida</a></div>
+    </div>
+    <form class="filtros social-filter" method="post" action="{{ url_for('index') }}" enctype="multipart/form-data">
+      <div class="filter-title"><strong>Explorar avisos</strong><span>Filtra para encontrar más rápido</span><button type="button" id="filter-toggle" aria-expanded="false" aria-controls="filter-fields-wrap" style="border:0;background:#fff0e2;border-radius:10px;padding:7px 12px;cursor:pointer">▼ Filtros</button></div><div id="filter-fields-wrap" hidden>
+      <div class="filter-fields">
+        <select name="tipo"><option value="">Todos los avisos</option><option value="perdida" {% if filtros.tipo == 'perdida' %}selected{% endif %}>Perdida</option><option value="encontrada" {% if filtros.tipo == 'encontrada' %}selected{% endif %}>Encontrada</option></select>
+        <input type="text" name="especie" placeholder="Perro, gato..." value="{{ filtros.especie }}">
+        <input type="text" name="color" placeholder="Color" value="{{ filtros.color }}">
+        <select name="distrito"><option value="">Todos los distritos</option>{% for d in distritos %}<option value="{{ d.id_distrito }}" {% if filtros.distrito == d.id_distrito|string %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}</select>
+        <label class="home-image-filter">Buscar por foto (Gemini) <input type="file" name="imagen_referencia" id="home-reference-image" accept="image/*"><small>Sube una foto para ordenar los avisos por semejanza visual.</small><div id="home-image-preview" hidden><img id="home-image-preview-img" alt="Vista previa"><span id="home-image-preview-name"></span></div></label>
+        <button class="btn btn-primary" type="submit">Aplicar filtros</button><a class="btn btn-light" href="{{ url_for('index') }}">Limpiar</a>
+      </div>
+    </div></form>
+
+    <div class="featured-cards" aria-label="Publicaciones destacadas">
+      {% for r in reportes if r.destacado_activo %}
+        {% if loop.index <= 3 %}<a class="featured-card" href="{{ url_for('detalle',id_reporte=r.id_reporte) }}"><span class="featured-card-badge">⭐ Destacado</span>{% if r.foto %}<img src="{{ url_for('uploaded_file',filename=r.foto) }}" alt="Mascota destacada">{% else %}<div class="featured-card-placeholder">🐾</div>{% endif %}<div><strong>{{ r.nombre_mascota or r.especie }}</strong><small>{{ r.tipo }} · {{ r.distrito_nombre }}</small></div></a>{% endif %}
+      {% else %}<div class="featured-empty">No hay avisos destacados por el momento. Al publicar, el reporte recibe un periodo inicial de visibilidad.</div>{% endfor %}
+    </div>
+    <div class="feed-heading"><h2>🐾 Mascotas de la comunidad</h2><span>{{ reportes|length }} avisos</span></div>
+    {% for r in reportes %}
+      <article class="social-post {% if r.destacado_activo %}social-post-featured{% endif %}">
+        {% if user %}<div class="post-top"><div class="post-avatar">🐾</div><div class="post-author"><strong>{{ r.autor }}</strong><small>{{ r.fecha_publicacion[:10] }} · 📍 {{ r.distrito_nombre }}</small>{% if r.similitud_visual is defined %}<small class="visual-match">Coincidencia visual: {{ r.similitud_visual }}%</small>{% endif %}</div>{% if r.destacado_activo %}<span class="post-feature-tag">⭐ Destacado</span>{% endif %}</div>{% endif %}
+        {% if user %}<a class="post-photo-link" href="{{ url_for('detalle', id_reporte=r.id_reporte) }}">{% else %}<div class="post-photo-link guest-photo-only" title="Inicia sesión para ver el aviso completo">{% endif %}{% if r.foto %}<img class="post-photo" src="{{ url_for('uploaded_file', filename=r.foto) }}" alt="Foto de {{ r.nombre_mascota or r.especie }}" loading="lazy" onerror="this.hidden=true;this.parentElement.querySelector('.post-image-error').hidden=false"><div class="post-no-photo post-image-error" hidden>🐾<span>La fotografía no está disponible</span></div>{% else %}<div class="post-no-photo">🐾<span>Foto no disponible</span></div>{% endif %}{% if user %}<span class="post-photo-cta">Ver aviso <span>→</span></span>{% else %}<span class="post-photo-cta">Inicia sesión para ver el aviso</span>{% endif %}{% if user %}</a>{% else %}</div>{% endif %}
+        {% if user %}<div class="post-copy"><span class="post-status status-{{ r.tipo }}">{% if r.tipo == 'perdida' %}🔎 Mascota perdida{% else %}🐾 Mascota encontrada{% endif %}</span><h3>{{ r.nombre_mascota or 'Mascota sin nombre' }}</h3><p>{{ r.especie }}{% if r.raza %} · {{ r.raza }}{% endif %}{% if r.color %} · {{ r.color }}{% endif %}{% if r.sexo %} · {{ r.sexo }}{% endif %}</p>{% if r.descripcion %}<p class="post-description">{{ r.descripcion }}</p>{% endif %}</div>
+        <div class="feed-social-actions"><form class="like-form" method="post" action="{{ url_for('reaccion',rid=r.id_reporte) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tipo" value="{{ r.my_reaction or 'like' }}"><button type="button" class="reaction-main {% if r.my_reaction %}reaction-selected{% endif %}" aria-expanded="false" aria-label="Elegir reacción">{{ {'like':'👍','love':'❤️','haha':'😂','wow':'😮','sad':'😢'}[r.my_reaction or 'like'] }} <span>{{ r.likes or 0 }}</span></button><div class="feed-reaction-picker" role="group" aria-label="Elegir reacción"><button type="submit" data-kind="like" title="Me gusta" class="{% if r.my_reaction == 'like' %}reaction-selected{% endif %}">👍</button><button type="submit" data-kind="love" title="Me encanta" class="{% if r.my_reaction == 'love' %}reaction-selected{% endif %}">❤️</button><button type="submit" data-kind="haha" title="Me divierte" class="{% if r.my_reaction == 'haha' %}reaction-selected{% endif %}">😂</button><button type="submit" data-kind="wow" title="Me sorprende" class="{% if r.my_reaction == 'wow' %}reaction-selected{% endif %}">😮</button><button type="submit" data-kind="sad" title="Me entristece" class="{% if r.my_reaction == 'sad' %}reaction-selected{% endif %}">😢</button></div></form><button type="button" class="comment-toggle" aria-expanded="false" data-report="{{ r.id_reporte }}">💬 Comentar <span>{{ r.comentarios or 0 }}</span></button>{% if user %}<a href="{{ url_for('iniciar_chat',id_reporte=r.id_reporte) }}">✉️ Mensaje privado</a>{% endif %}</div><section class="feed-comment-drawer" data-comments="{{ r.id_reporte }}" hidden><div class="feed-comment-list"><span class="hint">Abre para ver los comentarios.</span></div>{% if user and r.estado == 'activo' %}<form class="feed-comment-form" method="post" action="{{ url_for('comentar',rid=r.id_reporte) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="comment-avatar">{{ user.nombre[:1]|upper }}</div><textarea name="texto" rows="1" maxlength="1000" required placeholder="Escribe un comentario…"></textarea><button class="btn btn-primary" type="submit">Publicar</button></form>{% elif not user %}<p class="hint"><a href="{{ url_for('login') }}">Inicia sesión</a> para comentar.</p>{% endif %}</section>
+        <div class="post-bottom"><span>📅 {{ r.fecha_evento[:10] }}</span></div>{% endif %}
+      </article>
+    {% else %}
+      <div class="empty-social"><div>🐾</div><h3>Aún no hay avisos con estos filtros</h3><p>Prueba cambiar los filtros o publica el primer reporte.</p><a class="btn btn-primary" href="{% if user %}{{ url_for('publicar') }}{% else %}{{ url_for('registro') }}{% endif %}">Crear publicación</a></div>
+    {% endfor %}
+  </section>
+  <aside class="social-side right-side">
+    <div class="right-card"><h3>✨ ¿Cómo funciona?</h3><div class="mini-step"><span>1</span><p>Publica una foto y los datos de la mascota.</p></div><div class="mini-step"><span>2</span><p>La comunidad comparte y busca avisos.</p></div><div class="mini-step"><span>3</span><p>Contacta al autor desde el reporte.</p></div></div>
+    <div class="right-card mini-community-ranking"><h3>🏆 Top comunidad</h3>{% for contributor in top_contributors %}<div class="mini-rank"><span>{% if loop.index==1 %}🥇{% elif loop.index==2 %}🥈{% elif loop.index==3 %}🥉{% else %}{{ loop.index }}{% endif %}</span><b>{{ contributor.nombre }}</b><small>{{ contributor.puntos }} pts</small></div>{% else %}<p>Aún no hay puntajes.</p>{% endfor %}<a href="{{ url_for('ranking_comunidad') }}">Ver ranking completo →</a></div><div class="right-card featured-info"><h3>⭐ Avisos destacados</h3><p>Los avisos nuevos cuentan con un periodo de destaque gratuito. El propietario puede solicitar extenderlo si necesita más visibilidad.</p></div>
+    <div class="right-card safety-info"><h3>🧡 Ayuda con cuidado</h3><p>Antes de entregar una mascota, verifica que la persona pueda demostrar que es su responsable. Coordina en un lugar público y acompañado.</p></div>
+  </aside>
+</div>
+<div class="pet-photo-lightbox" id="pet-photo-lightbox" hidden aria-hidden="true"><button type="button" aria-label="Cerrar imagen">×</button><img src="" alt="Fotografía ampliada de mascota"></div>
+<script>
+(function(){const box=document.getElementById('pet-photo-lightbox');if(!box)return;const img=box.querySelector('img'),btn=box.querySelector('button');function open(src,alt){img.src=src;img.alt=alt||'Fotografía ampliada de mascota';box.hidden=false;box.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';btn.focus();}function close(){box.hidden=true;box.setAttribute('aria-hidden','true');img.src='';document.body.style.overflow='';}document.querySelectorAll('.post-photo').forEach(p=>p.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();open(p.src,p.alt);}));btn.addEventListener('click',close);box.addEventListener('click',e=>{if(e.target===box)close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close();});})();
+</script>
+<script>(function(){const i=document.getElementById('home-reference-image'),b=document.getElementById('home-image-preview'),im=document.getElementById('home-image-preview-img'),n=document.getElementById('home-image-preview-name');i?.addEventListener('change',()=>{const f=i.files?.[0];if(!f){b.hidden=true;return;}im.src=URL.createObjectURL(f);n.textContent=f.name;b.hidden=false;});})();</script><script>(function(){const t=document.getElementById("filter-toggle"),w=document.getElementById("filter-fields-wrap");if(!t||!w)return;t.addEventListener("click",()=>{w.hidden=!w.hidden;t.setAttribute("aria-expanded",String(!w.hidden));t.textContent=w.hidden?"▼ Filtros":"▲ Ocultar filtros";});})();</script>
+
+<script>
+(()=>{const token={{ csrf_token|tojson }};const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function load(id,box){try{const d=await fetch(`/api/reporte/${id}/comentarios`).then(r=>r.json());const list=box.querySelector('.feed-comment-list');list.innerHTML=d.items.length?d.items.map(c=>`<div class="feed-comment"><span class="comment-avatar">${c.foto?`<img src="/uploads/${encodeURIComponent(c.foto)}" alt="">`:esc((c.nombre||'🐾').slice(0,1).toUpperCase())}</span><div><b>${esc(c.nombre)}</b><p>${esc(c.texto)}</p><small>${esc((c.fecha||'').slice(0,16).replace('T',' '))}</small></div></div>`).join(''):'<p class="hint">Sé el primero en comentar.</p>';const btn=document.querySelector(`.comment-toggle[data-report="${id}"] span`);if(btn)btn.textContent=d.items.length;}catch(e){box.querySelector('.feed-comment-list').textContent='No se pudieron cargar los comentarios.';}}
+document.querySelectorAll('.comment-toggle').forEach(btn=>btn.addEventListener('click',()=>{const box=document.querySelector(`[data-comments="${btn.dataset.report}"]`);box.hidden=!box.hidden;btn.setAttribute('aria-expanded',String(!box.hidden));if(!box.hidden){load(btn.dataset.report,box);box.dataset.polling='1';}}));
+document.querySelectorAll('.feed-comment-form').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const area=form.querySelector('textarea'),button=form.querySelector('button');if(!area.value.trim())return;button.disabled=true;try{const r=await fetch(form.action,{method:'POST',headers:{'X-Requested-With':'fetch','X-CSRF-Token':token},body:new FormData(form)});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo comentar');area.value='';await load(form.action.match(/reporte\/(\d+)/)[1],form.closest('.feed-comment-drawer'));}catch(err){alert(err.message);}finally{button.disabled=false;}}));
+document.querySelectorAll('.like-form').forEach(form=>{
+ const main=form.querySelector('.reaction-main'),picker=form.querySelector('.feed-reaction-picker');
+ const icons={like:'👍',love:'❤️',haha:'😂',wow:'😮',sad:'😢'};
+ main?.addEventListener('click',()=>{const open=picker.classList.toggle('is-open');main.setAttribute('aria-expanded',String(open));});
+ form.querySelectorAll('button[data-kind]').forEach(button=>button.addEventListener('click',()=>{form.querySelector('input[name=tipo]').value=button.dataset.kind;}));
+ form.addEventListener('submit',async e=>{
+   e.preventDefault();const selected=e.submitter?.dataset.kind||form.querySelector('input[name=tipo]').value||'like';
+   form.querySelector('input[name=tipo]').value=selected;
+   form.querySelectorAll('button').forEach(x=>x.disabled=true);
+   try{
+     const response=await fetch(form.action,{method:'POST',headers:{'X-Requested-With':'fetch','X-CSRF-Token':token},body:new FormData(form)});
+     const data=await response.json();if(!response.ok)throw Error(data.error||'No se pudo registrar la reacción');
+     if(main){main.innerHTML=icons[data.selected||selected]+' <span>'+data.total+'</span>';main.classList.toggle('reaction-selected',!!data.selected);}
+     form.querySelectorAll('.feed-reaction-picker button[data-kind]').forEach(x=>x.classList.toggle('reaction-selected',data.selected===x.dataset.kind));
+   }catch(error){alert(error.message);}
+   finally{form.querySelectorAll('button').forEach(x=>x.disabled=false);picker?.classList.remove('is-open');main?.setAttribute('aria-expanded','false');}
+ });
+});
+document.addEventListener('click',event=>{document.querySelectorAll('.like-form').forEach(form=>{if(!form.contains(event.target)){form.querySelector('.feed-reaction-picker')?.classList.remove('is-open');form.querySelector('.reaction-main')?.setAttribute('aria-expanded','false');}});});
+document.querySelectorAll('.feed-comment-drawer').forEach(box=>{if(!box.hidden&&box.dataset.polling==='1')load(box.dataset.comments,box);});setInterval(()=>document.querySelectorAll('.feed-comment-drawer:not([hidden])').forEach(box=>load(box.dataset.comments,box)),5000);})();
+</script>
+{% endblock %}
+
+

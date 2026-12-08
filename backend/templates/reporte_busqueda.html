@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}RB-{{ "%03d"|format(id_rb) }} · Afiches de búsqueda{% endblock %}
+{% block content %}
+<div class="rb-doc">
+  <header class="rb-header">
+    <h1>🐾 PetHub — Resultados de búsqueda</h1>
+    <p><strong>RB-{{ "%03d"|format(id_rb) }}</strong> · Generado: {{ user.nombre }} · {{ total }} aviso(s)</p>
+  </header>
+  <section class="rb-criterios"><h2>Filtros</h2>
+    <ul><li>Tipo: {{ criterios.tipo or 'Cualquiera' }}</li><li>Especie: {{ criterios.especie or 'Cualquiera' }}</li><li>Color: {{ criterios.color or 'Cualquiera' }}</li><li>Distrito: {% if criterios.id_distrito %}{% for d in distritos if d.id_distrito|string == criterios.id_distrito %}{{ d.nombre }}{% endfor %}{% else %}Toda Lima{% endif %}</li></ul><li>Nombre: {{ criterios.nombre or "Cualquiera" }}</li><li>Raza: {{ criterios.raza or "Cualquiera" }}</li>
+  </section>
+  <section id="rb-selection" class="rb-selection"><h2>Selecciona el aviso que buscas</h2><p>Revisa la lista y abre el aviso que coincida. Después podrás preparar solo su afiche.</p>{% for r in resultados %}<button type="button" class="rb-result-choice" data-poster="poster-{{ r.id_reporte }}">{% if r.foto %}<img src="{{ url_for('uploaded_file',filename=r.foto) }}" alt="">{% else %}<span class="rb-choice-placeholder">🐾</span>{% endif %}<span><strong>{{ r.nombre_mascota or r.especie }}</strong><small>{{ r.tipo }} · {{ r.especie }}{% if r.color %} · {{ r.color }}{% endif %} · {{ r.distrito_nombre }}</small>{% if r.similitud_visual is defined %}<small>Coincidencia visual: {{ r.similitud_visual }}%</small>{% endif %}</span><b>Ver y seleccionar →</b></button>{% endfor %}</section><h2 class="poster-section-title">Afiches listos para imprimir</h2>
+  {% if resultados %}
+    {% for r in resultados %}
+    <article class="pethub-poster" id="poster-{{ r.id_reporte }}" hidden>
+      <div class="poster-top"><img src="{{ url_for('static',filename='img/pethub_logo_mascota.svg') }}" alt="PetHub"><span>AVISO DE {{ r.tipo|upper }}</span></div>
+      <h1>{% if r.tipo=='perdida' %}¡MASCOTA PERDIDA!{% else %}¡MASCOTA ENCONTRADA!{% endif %}</h1>
+      <h2>AYÚDANOS A {% if r.tipo=='perdida' %}ENCONTRARLA{% else %}ENCONTRAR A SU FAMILIA{% endif %}</h2>
+      <div class="poster-body">
+        {% if r.foto %}<img class="poster-pet-photo" src="{{ url_for('uploaded_file',filename=r.foto) }}" alt="Foto de {{ r.nombre_mascota or r.especie }}">{% else %}<div class="poster-no-photo">Este aviso no tiene fotografía disponible</div>{% endif %}
+        <div class="poster-details">
+          {% if r.nombre_mascota %}<h3>Nombre: {{ r.nombre_mascota }}</h3>{% endif %}
+          <p><strong>Especie:</strong> {{ r.especie }}{% if r.raza %} · {{ r.raza }}{% endif %}</p>
+          <p><strong>Color:</strong> {{ r.color or 'No especificado' }}</p>
+          <p><strong>Sexo:</strong> {{ r.sexo or 'No especificado' }}</p>
+          <p><strong>Edad:</strong> {{ r.edad_aprox or 'No especificada' }}</p>
+          <p><strong>Distrito:</strong> {{ r.distrito_nombre }}</p>
+          <p><strong>Fecha:</strong> {{ r.fecha_evento[:10] }}</p>
+          {% if r.descripcion %}<p class="poster-description">{{ r.descripcion }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="poster-cta"><strong>¡AYÚDANOS A COMPARTIR ESTE AVISO!</strong><div class="poster-contact-number">☎ CONTACTO: {{ r.telefono_afiche }}</div><div class="poster-qr"><img src="{{ r.qr }}" alt="QR para ver el reporte"><span>Escanea para ver el reporte completo en PetHub</span></div></div>
+      <footer class="poster-brand"><span>Publicado en PetHub · Mascotas perdidas y encontradas</span><small>{{ r.detail_url }}</small></footer>
+    </article>
+    {% endfor %}
+  {% else %}<p>No se encontraron avisos con esos criterios.</p>{% endif %}
+  <div class="no-print poster-actions"><button onclick="window.print()" class="btn btn-primary">Imprimir / Guardar PDF</button><button type="button" id="rb-back" class="btn btn-outline">Volver a la lista</button><a href="{{ url_for('buscar') }}" class="btn btn-outline">Nueva búsqueda</a></div>
+</div>
+<script>document.querySelectorAll('.rb-result-choice').forEach(btn=>btn.addEventListener('click',()=>{document.getElementById('rb-selection').hidden=true;document.querySelectorAll('.pethub-poster').forEach(p=>p.hidden=true);document.getElementById(btn.dataset.poster).hidden=false;document.querySelector('.poster-actions').hidden=false;}));document.getElementById('rb-back')?.addEventListener('click',()=>{document.querySelectorAll('.pethub-poster').forEach(p=>p.hidden=true);document.getElementById('rb-selection').hidden=false;});document.querySelector('.poster-actions').hidden=true;</script><style>.rb-selection{margin:16px 0}.rb-result-choice{width:100%;display:flex;align-items:center;gap:12px;text-align:left;margin:8px 0;padding:12px;border:1px solid #e6c6a5;border-radius:12px;background:white;cursor:pointer}.rb-result-choice img,.rb-choice-placeholder{width:92px;height:92px;object-fit:cover;border-radius:9px}.rb-choice-placeholder{display:grid;place-items:center;background:#f8e9d8;font-size:32px}.rb-result-choice span{display:grid;gap:5px;flex:1}.rb-result-choice small{color:#526174}.rb-result-choice b{color:#ad632d}.pethub-poster[hidden],.rb-selection[hidden]{display:none!important}.poster-contact-number{background:#b42320;color:#fff;font-weight:950;font-size:clamp(20px,3vw,34px);padding:10px;text-align:center;border-radius:8px;margin:8px 0;letter-spacing:.02em}.pethub-poster{background:#fff!important;border:3px solid #c81e1e!important;color:#151515!important;box-shadow:0 0 0 5px #ffd600 inset!important}.poster-top{background:#c81e1e!important;color:#fff!important;padding:10px!important}.pethub-poster>h1{background:#c81e1e!important;color:#fff!important;text-shadow:0 1px 0 #7b1111!important;border-radius:8px!important}.pethub-poster>h2{color:#111!important;font-weight:1000!important;text-transform:uppercase!important}.poster-details h3{color:#c81e1e!important}.poster-cta{background:#ffe600!important;color:#111!important;border:3px solid #c81e1e!important;padding:10px!important;border-radius:10px!important}.poster-contact-number{background:#c81e1e!important;color:#fff!important;border:2px solid #fff!important;outline:3px solid #c81e1e!important}.poster-brand{background:#c81e1e!important;color:#fff!important;padding:6px!important}.poster-qr{border:3px solid #c81e1e!important;border-radius:10px!important;padding:8px!important;background:#fff!important}@media print{.pethub-poster{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;width:210mm!important;height:297mm!important;padding:7mm!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;overflow:hidden!important}.pethub-poster>h1{font-size:40pt!important;line-height:1.02!important;padding:8mm 4mm!important;background:#b42320!important;color:white!important;text-align:center!important;margin:3mm 0!important}.pethub-poster>h2{font-size:28pt!important;margin:2mm 0 5mm!important}.poster-body{grid-template-columns:1fr .85fr!important;gap:5mm!important;flex:1!important;min-height:0!important}.poster-pet-photo{max-height:145mm!important;object-fit:cover!important}.poster-details{font-size:15pt!important;font-weight:700!important;line-height:1.25!important}.poster-description{font-size:15pt!important;max-height:none!important;overflow:visible!important}.poster-contact-number{font-size:27pt!important;padding:5mm!important;margin:4mm 0!important}.poster-cta{font-size:20pt!important;padding:4mm!important;margin:2mm 0!important}.poster-qr{position:static!important;display:flex!important;flex-direction:row!important;align-items:center!important;max-width:none!important;gap:4mm!important}.poster-qr img{width:38mm!important;height:38mm!important}.poster-qr span{display:block!important;font-size:13pt!important}.poster-brand{font-size:10pt!important}} </style>{% endblock %}

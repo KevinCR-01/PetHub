@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Fusiona Mascotas{% endblock %}
+{% block content %}
+<section class="pet-game-page" id="pet-merge-game">
+  <div class="game-hero"><div><span class="eyebrow">PETHUB · JUEGO</span><h1>🐾 Fusiona Mascotas</h1><p>¡Deja caer mascotas, combina las iguales y descubre nuevas evoluciones!</p></div><div class="game-hero-art" aria-hidden="true">🐶 🐱 🐰</div></div>
+  <div class="game-stats" id="game-stats"><div><small>🏆 Tus puntos</small><strong>{{ stats.puntos }}</strong></div><div><small>🪙 Monedas</small><strong>{{ stats.monedas }}</strong></div><div><small>✨ Fusiones</small><strong>{{ stats.fusiones }}</strong></div><div><small>📈 Tu puesto</small><strong>#{{ place }}</strong></div></div>
+  <div class="game-main-grid">
+    <section class="game-inventory-card game-physics-card">
+      <div class="game-collection-heading"><div><h2>Tu caja de mascotas</h2><p class="game-hint">Mueve el dedo o mouse para elegir dónde caerá. Las iguales se fusionan solas al tocarse.</p></div></div>
+      <div class="merge-game-actions"><button class="btn btn-primary" id="spawn-pet" type="button">🐾 Aparecer mascota</button><button class="btn btn-light" id="shake-pets" type="button">↔️ Sacudir caja</button><button class="btn btn-light" id="claim-pets" type="button" {% if claimed_today %}disabled{% endif %}>{% if claimed_today %}🎁 Reclamado hoy{% else %}🎁 Mascotas gratis{% endif %}</button></div>
+      <div class="merge-game-score"><span>⭐ <b id="game-score-live">{{ stats.puntos }}</b></span><span>🪙 <b id="game-coins-live">{{ stats.monedas }}</b></span><span>🔗 <b id="game-merges-live">{{ stats.fusiones }}</b></span><span>🐾 <b id="game-maxlevel-live">Nivel {{ stats.max_nivel }}</b></span></div>
+      <div class="merge-physics-wrap"><canvas id="merge-physics-canvas" aria-label="Juego de mascotas que caen y se fusionan"></canvas><div class="merge-next-preview"><small>PRÓXIMA</small><span id="next-pet-emoji">🐶</span></div><div class="merge-game-over" id="merge-game-message" role="status">¡Apunta y deja caer una mascota!</div></div>
+      <div class="merge-evolution-strip"><small>EVOLUCIONES · HASTA NIVEL 50</small><div id="merge-level-strip"></div></div>
+      <p class="game-footnote">El tablero se guarda por tu cuenta. Los puntos y monedas son internos de PetHub.</p>
+    </section>
+    <aside class="game-ranking-card"><h2>🏅 Top jugadores</h2><p class="game-hint">Ranking de Fusiona Mascotas</p>{% for player in top %}<div class="game-rank-row"><span class="game-rank-number">{% if loop.index==1 %}🥇{% elif loop.index==2 %}🥈{% elif loop.index==3 %}🥉{% else %}{{ loop.index }}{% endif %}</span><div class="game-rank-person"><strong>{{ player.nombre }}</strong><small>Nivel máx. {{ player.max_nivel }} · {{ player.fusiones }} fusiones</small></div><b>{{ player.puntos }} pts</b></div>{% else %}<p>¡Sé el primero en jugar!</p>{% endfor %}<a class="btn btn-light btn-block" href="{{ url_for('ranking_comunidad') }}">🌎 Ranking de la comunidad</a></aside>
+  </div>
+</section>
+<script>
+(function(){
+  const canvas=document.getElementById('merge-physics-canvas'),ctx=canvas.getContext('2d');
+  const endpoint=location.pathname;
+  const names={{ pet_names|tojson }}; const emojis={{ pet_emojis|tojson }};
+  let inventory={{ inventory|tojson }}, stats={{ stats|tojson }}, claimed={{ claimed_today|tojson }};
+  let W=360,H=620,units=[],aimX=180,dragging=false,shakeUntil=0,last=0,mergeLocks=new Set(),busy=false;
+  const maxLevel=50,gravity=850,wall=12;
+  function radius(level){return Math.min(19+level*2.25,58)}
+  function randomX(r){return Math.max(r+wall,Math.min(W-r-wall,Math.random()*(W-2*r-wall*2)+r+wall))}
+  function makeUnit(level,x,y,vx=0,vy=0){return {level,r:radius(level),x:x??randomX(radius(level)),y:y??-radius(level)-10,vx,vy,spin:Math.random()*6.28}}
+  function resize(){const box=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);W=Math.max(280,box.width);H=Math.max(500,Math.min(680,window.innerHeight*0.72));canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);aimX=Math.max(wall+20,Math.min(W-wall-20,aimX));}
+  function seed(){units=[];inventory.forEach(row=>{for(let i=0;i<row.cantidad;i++){const r=radius(row.nivel);units.push(makeUnit(Number(row.nivel),randomX(r),H-r-24-Math.random()*55,(Math.random()-.5)*35,0));}});}
+  function draw(){ctx.clearRect(0,0,W,H);const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#cbd8ff');bg.addColorStop(1,'#9e83dc');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(80,45,135,.12)';for(let x=0;x<W;x+=48)for(let y=0;y<H;y+=48)ctx.fillRect(x,y,1,1);
+    ctx.strokeStyle='#644c9a';ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(wall,8);ctx.lineTo(wall,H-10);ctx.lineTo(W-wall,H-10);ctx.lineTo(W-wall,8);ctx.stroke();
+    if(!dragging){ctx.strokeStyle='rgba(75,49,128,.5)';ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(aimX,8);ctx.lineTo(aimX,H-15);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#62468d';ctx.beginPath();ctx.arc(aimX,17,6,0,Math.PI*2);ctx.fill();}
+    units.forEach(u=>{const r=u.r;ctx.save();ctx.translate(u.x,u.y);ctx.rotate(u.spin);ctx.shadowColor='rgba(45,30,75,.18)';ctx.shadowBlur=7;ctx.shadowOffsetY=3;ctx.fillStyle=['#ffe4b4','#ffc6de','#d8c8ff','#c8f0d5','#bfe7ff','#ffd7aa'][u.level%6];ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.shadowColor='transparent';ctx.strokeStyle='#6e579c';ctx.lineWidth=3;ctx.stroke();ctx.font=`${Math.min(r*1.12,64)}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(emojis[u.level]||'🐾',0,2);ctx.restore();});
+  }
+  function physics(dt){units.forEach(u=>{u.vy+=gravity*dt;u.x+=u.vx*dt;u.y+=u.vy*dt;u.spin+=u.vx*dt*.001;if(u.x-u.r<wall){u.x=wall+u.r;u.vx=Math.abs(u.vx)*.65;}if(u.x+u.r>W-wall){u.x=W-wall-u.r;u.vx=-Math.abs(u.vx)*.65;}if(u.y+u.r>H-14){u.y=H-14-u.r;u.vy=-Math.abs(u.vy)*.16;u.vx*=.985;if(Math.abs(u.vy)<22)u.vy=0;}});
+    for(let i=0;i<units.length;i++)for(let j=i+1;j<units.length;j++){const a=units[i],b=units[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.001,min=a.r+b.r;if(d<min){const nx=dx/d,ny=dy/d,over=min-d;a.x-=nx*over*.5;a.y-=ny*over*.5;b.x+=nx*over*.5;b.y+=ny*over*.5;const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rel<0){const impulse=-rel*.38;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny;}if(a.level===b.level&&a.level<maxLevel&&!busy){tryMerge(a,b);}}}
+    if(Date.now()<shakeUntil)units.forEach(u=>{u.vx+=(Math.random()-.5)*55;u.vy-=Math.random()*25;});
+  }
+  async function postAction(action,level){const fd=new FormData();fd.append('action',action);if(level)fd.append('nivel',level);const res=await fetch(endpoint,{method:'POST',headers:{'X-Requested-With':'fetch'},body:fd});return await res.json();}
+  async function tryMerge(a,b){if(busy)return;busy=true;const key=a.level+'-'+Math.min(units.indexOf(a),units.indexOf(b));mergeLocks.add(key);const level=a.level;try{const data=await postAction('merge',level);if(!data.ok){message(data.message||'No se pudo fusionar.');return;}const ax=(a.x+b.x)/2,ay=(a.y+b.y)/2;units=units.filter(u=>u!==a&&u!==b);if(level+1<=maxLevel){const n=makeUnit(level+1,ax,ay,-15,-120);units.push(n);}updateStats(data.stats);message(data.message);updateStrip();}catch(e){message('No se pudo conectar al servidor para guardar la fusión.');}finally{busy=false;mergeLocks.clear();}}
+  function updateStats(s){stats=s;document.getElementById('game-score-live').textContent=s.puntos;document.getElementById('game-coins-live').textContent=s.monedas;document.getElementById('game-merges-live').textContent=s.fusiones;document.getElementById('game-maxlevel-live').textContent='Nivel '+s.max_nivel;const cards=document.querySelectorAll('#game-stats strong');if(cards[0])cards[0].textContent=s.puntos;if(cards[1])cards[1].textContent=s.monedas;if(cards[2])cards[2].textContent=s.fusiones;}
+  function message(t){const el=document.getElementById('merge-game-message');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400);}
+  async function spawn(){if(busy)return;busy=true;try{const data=await postAction('spawn');if(!data.ok){message(data.message||'No se pudo añadir mascota');return;}units.push(makeUnit(1,aimX,-24,0,30));message('¡Mascota añadida!');}catch(e){message('Error de conexión al añadir mascota.');}finally{busy=false;}}
+  async function claim(){if(busy||claimed)return;busy=true;try{const data=await postAction('claim');if(data.ok){for(let i=0;i<4;i++)units.push(makeUnit(1,randomX(radius(1)),-30-i*35,0,0));claimed=true;const btn=document.getElementById('claim-pets');btn.disabled=true;btn.textContent='🎁 Reclamado hoy';message(data.message);}else message(data.message);}catch(e){message('Error al reclamar.');}finally{busy=false;}}
+  function updateStrip(){const strip=document.getElementById('merge-level-strip');strip.innerHTML='';for(let l=1;l<=10;l++){const e=document.createElement('span');e.className='evolution-pet';e.textContent=emojis[l]||'🐾';e.title='Nivel '+l+' · '+(names[l]||'Mascota');strip.append(e);}const more=document.createElement('span');more.className='evolution-more';more.textContent='… hasta nivel 50';strip.append(more);}
+  function frame(t){const dt=Math.min((t-last)/1000||0,.025);last=t;physics(dt);draw();requestAnimationFrame(frame);}
+  canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();aimX=e.clientX-r.left;aimX=Math.max(wall+22,Math.min(W-wall-22,aimX));});canvas.addEventListener('pointerdown',()=>{dragging=true;});canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+  document.getElementById('spawn-pet').addEventListener('click',spawn);document.getElementById('claim-pets').addEventListener('click',claim);document.getElementById('shake-pets').addEventListener('click',()=>{shakeUntil=Date.now()+850;message('¡Caja sacudida!');});
+  resize();seed();updateStrip();document.getElementById('next-pet-emoji').textContent=emojis[1]||'🐶';window.addEventListener('resize',resize);requestAnimationFrame(frame);
+})();
+</script>
+{% endblock %}

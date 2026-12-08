@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Mis alertas{% endblock %}
+
+{% block content %}
+<h1>Mis alertas</h1>
+<p class="subtitle">Avisos de coincidencias o mensajes nuevos.</p>
+
+<ul class="lista-alertas">
+  {% for a in alertas %}
+    <li class="{% if not a.leida %}nueva{% endif %}">
+      <p>{{ a.mensaje }}</p>
+      <span class="fecha">{{ a.fecha[:16].replace('T', ' ') }}</span>
+      {% if a.enlace %}
+        <a href="{{ a.enlace }}">Abrir →</a>
+      {% elif a.id_reporte %}
+        <a href="{{ url_for('detalle', id_reporte=a.id_reporte) }}">Ver aviso →</a>
+      {% endif %}
+    </li>
+  {% else %}
+    <li class="empty">No tienes alertas todavía.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

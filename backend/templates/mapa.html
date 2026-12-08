@@ -1,0 +1,82 @@
+{% extends 'base.html' %}{% block title %}Mapa comunitario{% endblock %}{% block content %}
+<div class="page-intro"><span class="eyebrow">GEOGRAFÍA COMUNITARIA</span><h1>🗺️ Mapa de mascotas reportadas</h1><p>Ubicaciones marcadas al publicar cada aviso. Selecciona un marcador para abrir su reporte.</p></div>
+<div class="map-tools"><button type="button" id="map-my-location" class="btn btn-light">📍 Mi ubicación</button><span id="map-location-status" class="map-result-count" aria-live="polite"></span><label for="map-kind">Tipo de reporte</label><select id="map-kind"><option value="">Todos</option><option value="perdida">Perdida</option><option value="encontrada">Encontrada</option></select><label for="map-species">Especie</label><input id="map-species" type="search" placeholder="Filtrar perro, gato…"><label for="map-district">Distrito</label><select id="map-district"><option value="">Todos los distritos</option></select><span id="map-result-count" class="map-result-count"></span><label for="poi-kind">Servicios cercanos</label><select id="poi-kind"><option value="">Ocultar servicios</option><option value="shelter">Perreras/refugios</option><option value="vet">Veterinarias</option><option value="shop">Tiendas de mascotas</option></select><button id="poi-load" type="button" class="btn btn-light">Buscar puntos en el mapa</button><small>Se consultan puntos de OpenStreetMap visibles en el área del mapa; la cobertura depende de los datos disponibles.</small></div>
+<div class="map-workspace">
+<div class="map-panel"><div id="pet-map"></div><aside class="map-legend"><b>Mapa de reportes</b><p>🔴 Perdida &nbsp; 🟢 Encontrada</p><p class="muted">Selecciona un marcador o un aviso de la lista.</p></aside></div>
+<aside class="map-report-list"><h2>🐾 Avisos en el mapa</h2><div class="poi-key" aria-label="Leyenda de servicios"><span>🩺 Veterinarias</span><span>🏠 Perreras y refugios</span><span>🛍️ Tiendas de mascotas</span></div><p class="muted">Selecciona un aviso para centrar el mapa y abrir su marcador.</p><div id="map-report-items" aria-live="polite"></div></aside>
+</div>
+<style>.map-workspace{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:14px;align-items:stretch}.map-report-list{background:var(--card-bg,#fff);border:1px solid var(--border-color,#dce3eb);border-radius:14px;padding:14px;max-height:620px;overflow:auto}.map-report-list h2{font-size:1.05rem;margin:0 0 8px}.map-report-item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--border-color,#e5e9ef);cursor:pointer}.map-report-item:hover,.map-report-item:focus{background:var(--soft-bg,#f3f6fa);outline:2px solid #d89a48}.map-report-item img{width:64px;height:64px;object-fit:cover;border-radius:9px}.map-report-item strong{display:block}.map-report-item small{display:block;color:var(--muted,#667085);margin-top:4px}.map-report-item .lost{color:#d94343;font-weight:700}.map-report-item .found{color:#25945a;font-weight:700}.map-report-item .map-report-open{grid-column:2;justify-self:start;font-size:12px;font-weight:800;color:#c8752e;text-decoration:underline}.map-report-item img.map-report-photo{background:#eef2f6}.map-report-item img.map-report-photo[hidden]{display:none}@media(max-width:900px){.map-workspace{grid-template-columns:1fr}.map-report-list{max-height:360px}}.pethub-poi-icon{background:transparent;border:0}.pethub-poi-icon span{display:grid;place-items:center;width:36px;height:36px;background:#fff;border:2px solid #d88c39;border-radius:50%;box-shadow:0 3px 12px #17233d44;font-size:19px}.map-tools{gap:10px;align-items:center}.map-result-count{font-weight:700}.poi-key{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 12px}.poi-key span{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:999px;background:var(--soft-bg,#f3f6fa);border:1px solid var(--border-color,#dce3eb);font-size:12px;font-weight:700}.pethub-poi-icon span{width:40px;height:40px;font-size:22px}</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const reports={{ reportes|tojson }};const map=L.map('pet-map').setView([-12.046,-77.043],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+let markers=[];const reportMarkers=new Map();function renderMarkers(){markers.forEach(m=>map.removeLayer(m));markers=[];reportMarkers.clear();const kind=document.getElementById('map-kind').value;const species=document.getElementById('map-species').value.trim().toLowerCase();const district=document.getElementById('map-district')?.value||'';const filtered=reports.filter(r=>(!kind||r.tipo===kind)&&(!species||String(r.especie||'').toLowerCase().includes(species))&&(!district||r.distrito===district));filtered.forEach(r=>{const color=r.tipo==='perdida'?'#e55353':'#37a66a';const marker=L.circleMarker([r.lat,r.lon],{radius:9,color,fillColor:color,fillOpacity:.9}).addTo(map);const popup=document.createElement('div');const title=document.createElement('strong');title.textContent=r.nombre;const details=document.createElement('div');details.textContent=(r.especie||'Mascota')+' · '+r.distrito;const link=document.createElement('a');link.href=r.url||('/reporte/'+r.id);link.textContent='Ver aviso completo';popup.append(title,details,link);marker.bindPopup(popup);markers.push(marker);reportMarkers.set(String(r.id),marker)});document.getElementById('map-result-count').textContent=filtered.length+' reporte(s)';}
+document.getElementById('map-kind').addEventListener('change',renderMarkers);
+document.getElementById('map-my-location').addEventListener('click',function(){const status=document.getElementById('map-location-status');if(!navigator.geolocation){status.textContent='Tu navegador no permite ubicación.';return;}status.textContent='Solicitando ubicación…';navigator.geolocation.getCurrentPosition(function(pos){const lat=pos.coords.latitude,lon=pos.coords.longitude;map.setView([lat,lon],15);if(window.userMarker)map.removeLayer(window.userMarker);window.userMarker=L.marker([lat,lon]).addTo(map).bindPopup('Estás aquí (solo visible en tu mapa)').openPopup();status.textContent='Ubicación encontrada';},function(){status.textContent='No se pudo acceder. Revisa el permiso de ubicación.';},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});});document.getElementById('map-species').addEventListener('input',renderMarkers);renderMarkers();
+</script>
+
+
+
+<script>
+(function(){
+ const district=document.getElementById('map-district'),list=document.getElementById('map-report-items');
+ if(!district||!list)return;
+ [...new Set(reports.map(r=>r.distrito).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;district.appendChild(o);});
+ function refreshList(){
+   const kind=document.getElementById('map-kind').value;
+   const species=document.getElementById('map-species').value.trim().toLowerCase();
+   const zone=district.value;
+   const items=reports.filter(r=>(!kind||r.tipo===kind)&&(!species||String(r.especie||'').toLowerCase().includes(species))&&(!zone||r.distrito===zone));
+   list.replaceChildren();
+   if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='No hay avisos con estos filtros.';list.appendChild(p);return;}
+   items.forEach(r=>{
+     const card=document.createElement('div');card.className='map-report-item';card.tabIndex=0;card.setAttribute('role','group');
+     if(r.foto_url){const img=document.createElement('img');img.className='map-report-photo';img.src=r.foto_url;img.alt='Foto de '+r.nombre;img.loading='lazy';img.onerror=()=>{img.hidden=true;};card.appendChild(img);}else{const ph=document.createElement('span');ph.textContent='🐾';ph.style.fontSize='2rem';card.appendChild(ph);}
+     const info=document.createElement('span');const title=document.createElement('strong');title.textContent=r.nombre||r.especie||'Mascota';const meta=document.createElement('small');meta.textContent=(r.especie||'Mascota')+' · '+(r.distrito||'Distrito no indicado');const type=document.createElement('small');type.className=r.tipo==='perdida'?'lost':'found';type.textContent=r.tipo==='perdida'?'● Mascota perdida':'● Mascota encontrada';const date=document.createElement('small');date.textContent='Publicado: '+String(r.fecha||'').slice(0,10);info.append(title,meta,type,date);card.appendChild(info);
+     const open=document.createElement('a');open.className='map-report-open';open.href=r.url||('/reporte/'+r.id);open.textContent='Ver aviso completo →';open.addEventListener('click',e=>e.stopPropagation());card.appendChild(open);
+     const focusMarker=()=>{map.setView([r.lat,r.lon],16);const marker=reportMarkers.get(String(r.id));if(marker)marker.openPopup();};card.addEventListener('click',focusMarker);card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusMarker();}});
+     list.appendChild(card);
+   });
+ }
+ district.addEventListener('change',()=>{if(typeof renderMarkers==='function')renderMarkers();refreshList();});
+ document.getElementById('map-kind').addEventListener('change',refreshList);
+ document.getElementById('map-species').addEventListener('input',refreshList);
+ refreshList();
+})();
+</script>
+<script>
+(function(){
+ const sel=document.getElementById('poi-kind'),btn=document.getElementById('poi-load'),status=document.getElementById('map-location-status');
+ if(!sel||!btn||!window.L)return;
+ const layer=L.layerGroup().addTo(map); let timer=null,controller=null,lastKey='',requestSeq=0;
+ const labels={shelter:'Refugio / perrera',vet:'Veterinaria',shop:'Tienda de mascotas'};const poiEmoji={shelter:'🏠',vet:'🩺',shop:'🛍️'};
+ async function load(force=false){
+   const kind=sel.value;if(!kind){layer.clearLayers();status.textContent='';lastKey='';return;}
+   const b=map.getBounds(),key=[kind,b.getSouth().toFixed(3),b.getWest().toFixed(3),b.getNorth().toFixed(3),b.getEast().toFixed(3)].join('|');
+   if(key===lastKey&&!force)return;lastKey=key;requestSeq++;const seq=requestSeq;
+   if(controller)controller.abort();const requestController=new AbortController();controller=requestController;
+   const timerId=setTimeout(()=>requestController.abort(),28000);
+   btn.disabled=true;btn.textContent='Buscando…';status.textContent='Buscando '+labels[kind].toLowerCase()+' en esta zona…';layer.clearLayers();
+   const params=new URLSearchParams({kind,south:b.getSouth(),west:b.getWest(),north:b.getNorth(),east:b.getEast()});
+   try{
+     const res=await fetch('/api/mapa/servicios?'+params.toString(),{signal:requestController.signal,headers:{'Accept':'application/json'}});
+     const data=await res.json();if(seq!==requestSeq)return;
+     if(!res.ok)throw new Error(data.error||'Servicio de mapas no disponible');
+     let count=0;(data.items||[]).forEach(item=>{
+       const poiIcon=L.divIcon({className:'pethub-poi-icon',html:'<span>'+poiEmoji[kind]+'</span>',iconSize:[38,38],iconAnchor:[19,19]});const marker=L.marker([item.lat,item.lon],{icon:poiIcon}).addTo(layer);const popup=document.createElement('div');
+       const title=document.createElement('strong');title.textContent=item.name;
+       const kindText=document.createElement('div');kindText.textContent=labels[kind];popup.append(title,kindText);
+       if(item.address){const address=document.createElement('div');address.textContent=item.address;popup.append(address);}
+       if(item.phone){const phone=document.createElement('div');phone.textContent='Tel.: '+item.phone;popup.append(phone);}
+       if(item.website){const link=document.createElement('a');link.href=item.website;link.target='_blank';link.rel='noopener';link.textContent='Sitio web';popup.append(link);}
+       marker.bindPopup(popup);count++;
+     });
+     if(count){status.textContent=`${count} ${labels[kind].toLowerCase()}(s) encontrados`;}else{status.textContent='OpenStreetMap no tiene lugares registrados en esta zona. Puedes ampliar el mapa o consultar el directorio externo: ';const external=document.createElement('a');const center=map.getCenter();const query=kind==='vet'?'veterinarias':(kind==='shelter'?'refugios y perreras':'tiendas de mascotas');external.href='https://www.google.com/maps/search/'+encodeURIComponent(query)+'/@'+center.lat+','+center.lng+',13z';external.target='_blank';external.rel='noopener noreferrer';external.textContent='Buscar en Google Maps';status.append(external);}
+   }catch(err){if(seq===requestSeq){lastKey='';status.textContent=err.name==='AbortError'?'La búsqueda tardó demasiado. Intenta acercar el mapa o vuelve a buscar.':(err.message||'No se pudo consultar el mapa.');}}
+   finally{clearTimeout(timerId);if(seq===requestSeq){btn.disabled=false;btn.textContent='Buscar puntos en el mapa';}}
+ }
+ function schedule(){clearTimeout(timer);timer=setTimeout(()=>load(false),700);}
+ btn.addEventListener('click',()=>load(true));sel.addEventListener('change',()=>load(true));map.on('moveend',schedule);
+})();
+</script>
+{% endblock %}

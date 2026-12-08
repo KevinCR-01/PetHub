@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Búsqueda precisa de avisos<style>.reference-preview{margin-top:10px;display:flex;align-items:center;gap:12px}.reference-preview img{max-width:180px;max-height:180px;object-fit:contain;border:1px solid #e7c8a8;border-radius:12px;padding:4px}.rb-image-upload small{display:block;color:#64748b;margin-top:5px}</style>{% endblock %}
+{% block content %}
+<div class="form-card form-wide rb-search-form">
+  <h1>Afiches de búsqueda</h1>
+  <p class="subtitle">Filtra los avisos activos para encontrar una mascota y crear afiches imprimibles con QR.</p>
+  <form method="post" class="form" enctype="multipart/form-data">
+    <label class="poster-contact-field">📞 Número de contacto para el afiche *<input type="tel" name="telefono_afiche" required maxlength="25" inputmode="tel" placeholder="Ej. 999 123 456"><small>Sin este número no se podrá generar el afiche imprimible. Verifica que sea un número al que puedan llamarte.</small></label>
+    <div class="form-row">
+      <label>Tipo de aviso
+        <select name="tipo"><option value="">Cualquiera</option><option value="perdida">Perdida</option><option value="encontrada">Encontrada</option></select>
+      </label>
+      <label>Especie <input type="text" name="especie" placeholder="Perro, gato..."></label>
+    </div>
+    <div class="form-row">
+      <label>Nombre (si lo sabes) <input type="text" name="nombre" placeholder="Nombre de la mascota"></label>
+      <label>Raza (si la conoces) <input type="text" name="raza" placeholder="Raza o tipo"></label>
+    </div>
+    <div class="form-row">
+      <label>Color o patrón <input type="text" name="color" placeholder="Negro, manchas, marrón..."></label>
+      <label>Distrito
+        <select name="id_distrito"><option value="">Toda Lima</option>{% for d in distritos %}<option value="{{ d.id_distrito }}">{{ d.nombre }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <label class="rb-image-upload">¿No conoces todos los detalles? Sube una foto de referencia
+      <input id="reference-image" type="file" name="imagen_referencia" accept="image/*"><div id="reference-preview" class="reference-preview" hidden><img id="reference-preview-img" alt="Vista previa de la imagen seleccionada"><span id="reference-preview-name"></span></div>
+      <small>Gemini compara visualmente rasgos entre la foto y los avisos candidatos. Requiere una clave gratuita de Google AI Studio (según cuota disponible).</small>
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Buscar coincidencias</button>
+  </form><script>const refInput=document.getElementById("reference-image");refInput?.addEventListener("change",()=>{const f=refInput.files?.[0],box=document.getElementById("reference-preview"),img=document.getElementById("reference-preview-img"),name=document.getElementById("reference-preview-name");if(!f){box.hidden=true;return;}img.src=URL.createObjectURL(f);name.textContent=f.name;box.hidden=false;});</script>
+</div>
+<style>.reference-preview{margin-top:10px;display:flex;align-items:center;gap:12px}.reference-preview img{max-width:180px;max-height:180px;object-fit:contain;border:1px solid #e7c8a8;border-radius:12px;padding:4px}.rb-image-upload small{display:block;color:#64748b;margin-top:5px}</style>{% endblock %}

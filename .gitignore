@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+**/.env
+# Local database and private/user uploads
+backend/pethub.db
+backend/static/uploads/*
+!backend/static/uploads/.gitkeep
+# Private payment QR (add locally; do not publish publicly)
+backend/static/img/yape_vip_qr.jpeg
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db

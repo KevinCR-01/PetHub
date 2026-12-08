@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Crear cuenta · PetHub{% endblock %}
+
+{% block content %}
+<div class="form-card">
+  <h1>Crear cuenta</h1>
+  <p class="subtitle">Regístrate para publicar avisos y contactar a otros usuarios.</p>
+
+  <form method="post" class="form">
+    <label>Nombre completo *
+      <input type="text" name="nombre" required maxlength="100" placeholder="Ej. María López" autocomplete="name" value="{{ form_nombre|default('', true) }}">
+    </label>
+    <label>Correo electrónico *
+      <input type="email" name="correo" required maxlength="120" placeholder="tu@correo.com" autocomplete="email" value="{{ form_correo|default('', true) }}">
+    </label>
+    <label>Distrito donde vives *<input type="text" name="distrito" required maxlength="80" placeholder="Ej. San Miguel, Lima" autocomplete="address-level2"><small>Usaremos tu zona para priorizar alertas de mascotas perdidas o encontradas cercanas.</small></label>
+    <label>DNI * (8 dígitos)
+      <input type="text" name="dni" required minlength="8" maxlength="8" pattern="[0-9]{8}" inputmode="numeric" autocomplete="off" placeholder="12345678" value="{{ form_dni|default('', true) }}">
+      <small>Se utiliza para identificar la cuenta. PetHub guarda una huella protegida del DNI, no el número visible.</small>
+    </label>
+    <label>Teléfono celular *
+      <input type="text" name="telefono" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="999 123 456" value="{{ form_telefono|default('', true) }}">
+    </label>
+    <label>Contraseña * (mínimo 10 caracteres)
+      <div class="password-field"><input id="reg-password" type="password" name="contrasena" required minlength="10" autocomplete="new-password"><button type="button" class="password-toggle" data-target="reg-password" aria-label="Mostrar contraseña">👁</button></div>
+      <small>Usa una combinación que no utilices en otros sitios.</small>
+    </label>
+    <label>Repetir contraseña *
+      <div class="password-field"><input id="reg-password2" type="password" name="contrasena2" required minlength="10" autocomplete="new-password"><button type="button" class="password-toggle" data-target="reg-password2" aria-label="Mostrar contraseña">👁</button></div>
+    </label>
+    <label class="privacy-consent"><input type="checkbox" name="marketing_opt_in"> Quiero recibir por correo noticias y novedades de PetHub. Puedo retirar mi consentimiento cuando quiera.</label>
+    <p class="hint">Tu correo se usa para gestionar tu cuenta. No compartimos tus datos con terceros para publicidad.</p>
+    <button type="submit" class="btn btn-primary btn-block">Registrarme</button>
+  </form>
+  <p class="form-footer">¿Ya tienes cuenta? <a href="{{ url_for('login') }}">Inicia sesión</a></p>
+</div>
+<style>.password-field{display:flex;gap:6px}.password-field input{flex:1;min-width:0}.password-toggle{border:1px solid #d8e0e8;background:#fff;border-radius:9px;padding:0 12px;cursor:pointer}.password-toggle:hover{background:#f2f6fa}</style>
+<script>document.querySelectorAll('.password-toggle').forEach(btn=>btn.addEventListener('click',()=>{const input=document.getElementById(btn.dataset.target);if(!input)return;const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'🙈':'👁';btn.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');}));</script>
+{% endblock %}

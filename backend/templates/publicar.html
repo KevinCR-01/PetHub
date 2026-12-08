@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ "Editar aviso" if editing_report else "Publicar aviso" }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div class="form-card form-wide">
+  <h1>{{ "Editar aviso" if editing_report else "Publicar aviso" }}</h1>
+  <p class="subtitle">{{ "Corrige los datos de tu reporte sin crear otro aviso." if editing_report else "Reporta una mascota perdida o un hallazgo." }}</p>
+
+  <form method="post" action="{{ url_for('editar_reporte', id_reporte=editing_report.id_reporte) if editing_report else url_for('publicar') }}" enctype="multipart/form-data" class="form">
+    <div class="form-row">
+      <label>Tipo de aviso *
+        <select name="tipo" required>
+          <option value="">Selecciona...</option>
+          <option value="perdida" {% if form_data and form_data.get('tipo')=='perdida' %}selected{% endif %}>Mascota perdida</option>
+          <option value="encontrada" {% if form_data and form_data.get('tipo')=='encontrada' %}selected{% endif %}>Mascota encontrada</option>
+        </select>
+      </label>
+      <label>Especie *
+        <input type="text" name="especie" required value="{{ form_data.get('especie','') if form_data else '' }}" placeholder="Perro, gato, conejo...">
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label>Nombre de la mascota
+        <input type="text" name="nombre_mascota" value="{{ form_data.get('nombre_mascota','') if form_data else '' }}" placeholder="Si se conoce">
+      </label>
+      <label>Raza
+        <input type="text" name="raza" value="{{ form_data.get('raza','') if form_data else '' }}" placeholder="Mestizo, Labrador...">
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label>Color
+        <input type="text" name="color" value="{{ form_data.get('color','') if form_data else '' }}" placeholder="Negro, blanco y café...">
+      </label>
+      <label>Sexo
+        <select name="sexo">
+          <option value="">No especificado</option>
+          <option value="macho" {% if form_data and form_data.get('sexo')=='macho' %}selected{% endif %}>Macho</option>
+          <option value="hembra" {% if form_data and form_data.get('sexo')=='hembra' %}selected{% endif %}>Hembra</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label>Edad aproximada
+        <input type="text" name="edad_aprox" value="{{ form_data.get('edad_aprox','') if form_data else '' }}" placeholder="Cachorro, 2 años...">
+      </label>
+      <label>Fecha del evento *
+        <input type="date" name="fecha_evento" value="{{ form_data.get('fecha_evento','') if form_data else '' }}" required>
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label>Distrito *
+        <select name="id_distrito" required>
+          <option value="">Selecciona distrito...</option>
+          {% for d in distritos %}
+            <option value="{{ d.id_distrito }}" {% if form_data and form_data.get('id_distrito')|string == d.id_distrito|string %}selected{% endif %}>{{ d.nombre }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Ubicación más específica (calle, cuadra, cruce o urbanización)
+        <input type="text" name="referencia" value="{{ form_data.get('referencia','') if form_data else '' }}" placeholder="Calle/avenida, cuadra, cruce, urbanización o referencia cercana...">
+      </label>
+    </div>
+
+    <section class="location-picker">
+      <label>Ubicación exacta en el mapa * <span class="hint">Haz clic para colocar o mover el pin.</span></label>
+      <div id="pethub-map" class="pethub-map-picker"></div>
+      <div class="location-coordinates" id="location-status">Aún no seleccionaste un punto.</div>
+      <input type="hidden" name="latitud" id="latitud" value="{{ form_data.get('latitud','') if form_data else '' }}" required><input type="hidden" name="longitud" id="longitud" value="{{ form_data.get('longitud','') if form_data else '' }}" required>
+    </section>
+    <label>Descripción
+      <textarea name="descripcion" rows="3" placeholder="Señas particulares, collar, comportamiento...">{{ form_data.get('descripcion','') if form_data else '' }}</textarea>
+    </label>
+
+    <label>Fotografías de tu mascota {% if not editing_report %}*{% endif %} <span class="hint">{% if editing_report %}Opcional · si seleccionas nuevas fotos, reemplazarán las actuales.{% else %}Obligatorio · 1 a 10 fotos · máximo 10 MB cada una{% endif %}</span>
+      {% if editing_report and existing_photos %}<div class="photo-preview-grid">{% for photo in existing_photos %}<div class="photo-preview-item"><img src="{{ url_for('uploaded_file', filename=photo.url) }}" alt="Foto actual"><span>Foto actual {{ loop.index }}</span></div>{% endfor %}</div>{% endif %}
+      <input id="fotos-mascota" type="file" name="fotos" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" multiple {% if not editing_report %}required{% endif %}>
+    </label>
+    <div id="preview-fotos" class="photo-preview-grid" aria-live="polite"></div>
+    <p id="contador-fotos" class="hint">{% if editing_report %}Puedes conservar las fotos actuales o seleccionar nuevas para reemplazarlas.{% else %}0/10 fotografías seleccionadas. Si hubo un error, vuelve a seleccionar los archivos; los demás datos se conservaron.{% endif %}</p>
+    <script>
+      (function(){const input=document.getElementById('fotos-mascota'),preview=document.getElementById('preview-fotos'),counter=document.getElementById('contador-fotos');
+      input.addEventListener('change',()=>{const selected=Array.from(input.files),invalid=selected.find(f=>!/\.(jpe?g|png|gif|webp)$/i.test(f.name)||f.size>10*1024*1024);if(selected.length>10||invalid){alert(selected.length>10?'Puedes seleccionar como máximo 10 fotografías.':'Cada archivo debe ser JPG, PNG, GIF o WEBP y pesar máximo 10 MB.');input.value='';preview.innerHTML='';counter.textContent='0/10 fotografías seleccionadas';return;}preview.innerHTML='';counter.textContent=selected.length+'/10 fotografías seleccionadas';selected.forEach((f,i)=>{const url=URL.createObjectURL(f),item=document.createElement('div');item.className='photo-preview-item';item.innerHTML='<img alt="Vista previa '+(i+1)+'"><span>Foto '+(i+1)+'</span>';item.querySelector('img').src=url;preview.appendChild(item);});});})();
+    </script>
+
+    <button type="submit" class="btn btn-primary btn-block">{{ "Guardar cambios" if editing_report else "Publicar aviso" }}</button>
+    {% if editing_report %}<a class="btn btn-light btn-block" href="{{ url_for('detalle', id_reporte=editing_report.id_reporte) }}">Cancelar</a>{% endif %}
+  </form>
+<script>(function(){const el=document.getElementById('pethub-map');if(!el||!window.L)return;const latInput=document.getElementById('latitud'),lonInput=document.getElementById('longitud'),status=document.getElementById('location-status');const lat=parseFloat(latInput.value),lon=parseFloat(lonInput.value),hasPoint=Number.isFinite(lat)&&Number.isFinite(lon);const map=L.map(el).setView(hasPoint?[lat,lon]:[-12.0464,-77.0428],hasPoint?15:12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);let pin;if(hasPoint){pin=L.marker([lat,lon]).addTo(map);status.textContent='Ubicación conservada: '+lat.toFixed(6)+', '+lon.toFixed(6);}map.on('click',e=>{if(pin)map.removeLayer(pin);pin=L.marker(e.latlng).addTo(map);latInput.value=e.latlng.lat.toFixed(7);lonInput.value=e.latlng.lng.toFixed(7);status.textContent='Ubicación: '+e.latlng.lat.toFixed(6)+', '+e.latlng.lng.toFixed(6);});document.querySelector('form').addEventListener('submit',e=>{if(!latInput.value||!lonInput.value){e.preventDefault();alert('Selecciona un punto en el mapa antes de publicar.');}});setTimeout(()=>map.invalidateSize(),300);})();</script>
+</div>
+{% endblock %}

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PetHub: comunidad para reportar, buscar y ayudar a encontrar mascotas perdidas o encontradas en Lima.">
+  <meta name="theme-color" content="#f6f8fb">
+  <meta property="og:site_name" content="PetHub">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PetHub · Mascotas perdidas y encontradas">
+  <meta property="og:description" content="Publica avisos, encuentra mascotas y ayuda a reunir familias.">
+  <title>{% block title %}PetHub{% endblock %} · Mascotas perdidas y encontradas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <!-- Bienvenida: solo al primer acceso de esta sesión del navegador -->
+  <div id="splash">
+    <img src="{{ url_for('static', filename='splash.png') }}" alt="PetHub">
+    <h1>Bienvenidos a PetHub</h1>
+    <p>Encuentra y reporta mascotas en Lima</p>
+  </div>
+
+  <!-- Pantalla de carga para navegación y formularios -->
+  <div id="page-loader" aria-live="polite" aria-label="Cargando PetHub">
+    <img class="loader-dog" src="{{ url_for('static', filename='img/perrito_loader.png') }}" alt="Perrito corriendo">
+    <div class="loader-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p>Un momento, estamos buscando...</p>
+  </div>
+
+  <div id="live-alert-toast" class="live-alert-toast" aria-live="polite" role="status"></div>
+  <header class="header">
+    <div class="container header-inner">
+      <a href="{{ url_for('index') }}" class="logo" aria-label="PetHub, inicio"><img class="logo-image" src="{{ url_for('static', filename='img/pethub_logo_mascota.svg') }}" alt="PetHub: perrito con sus patas abrazando el nombre"></a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Cambiar tema" title="Cambiar tema">🌙</button>
+      <button class="nav-toggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="pethub-nav" onclick="togglePetHubMenu()">☰ <span>Menú</span></button>
+      {% if user %}<a class="notification-bell" href="{{ url_for('alertas') }}" aria-label="Ver notificaciones" title="Notificaciones">🔔{% if notificaciones_no_leidas %}<span id="nav-notification-count" class="bell-count">{{ notificaciones_no_leidas }}</span>{% endif %}</a>{% endif %}
+      <nav class="nav" id="pethub-nav">
+        <a class="nav-link {% if request.endpoint == 'index' %}nav-active{% endif %}" href="{{ url_for('index') }}">🏠 Inicio</a>
+        {% if user %}
+          <a class="nav-link {% if request.endpoint == 'publicar' %}nav-active{% endif %}" href="{{ url_for('publicar') }}">＋ Publicar</a>
+          <a class="nav-link {% if request.endpoint == 'buscar' %}nav-active{% endif %}" href="{{ url_for('buscar') }}">🖨️ Afiches de búsqueda</a>
+          <a class="nav-link {% if request.endpoint in ['mensajes', 'iniciar_chat', 'chat_privado'] %}nav-active{% endif %}" href="{{ url_for('mensajes') }}">💬 Chats</a>
+          <a class="nav-link {% if request.endpoint == 'mapa' %}nav-active{% endif %}" href="{{ url_for('mapa') }}">🗺️ Mapa</a>
+          <a class="nav-link {% if request.endpoint in ['comunidades', 'comunidad_detalle'] %}nav-active{% endif %}" href="{{ url_for('comunidades') }}">👥 Comunidades</a>
+          <a class="nav-link {% if request.endpoint in ['mascotas_juego','mascota_virtual'] %}nav-active{% endif %}" href="{{ url_for('mascota_virtual') }}">🐾 Mascota virtual</a><a class="nav-link {% if request.endpoint == 'tienda' %}nav-active{% endif %}" href="{{ url_for('tienda') }}">🛍️ Tienda</a><a class="nav-link {% if request.endpoint in ['suscripcion','solicitar_suscripcion'] %}nav-active{% endif %}" href="{{ url_for('suscripcion') }}">💳 Suscripción</a><a class="nav-link {% if request.endpoint == 'logros' %}nav-active{% endif %}" href="{{ url_for('logros') }}">🎖️ Logros</a><a class="nav-link {% if request.endpoint == 'fusiona_full' %}nav-active{% endif %}" href="{{ url_for('fusiona_full') }}">🐾 Fusiona Mascotas</a>
+          <a class="nav-link {% if request.endpoint == 'ranking_comunidad' %}nav-active{% endif %}" href="{{ url_for('ranking_comunidad') }}">🏆 Ranking</a>
+          <a class="nav-link {% if request.endpoint == 'perfil' %}nav-active{% endif %}" href="{{ url_for('perfil') }}">👤 Mi perfil</a>
+          {% if user.id_rol == 1 %}<a class="nav-link" href="{{ url_for('admin') }}">🛠️ Administración</a>{% endif %}
+          <span class="user-name">{{ user.nombre }}</span><a href="{{ url_for('logout') }}" class="btn btn-outline">Salir</a>
+        {% else %}
+          <a href="{{ url_for('login') }}">Entrar</a><a href="{{ url_for('registro') }}" class="btn btn-primary">Crear cuenta</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+<div id="highlight-request-modal" class="highlight-request-backdrop" hidden><section class="highlight-request-dialog" role="dialog" aria-modal="true"><button type="button" class="highlight-request-close" onclick="closeHighlightRequest()" aria-label="Cerrar">×</button><div class="highlight-request-icon">✓</div><h2>¡Solicitud enviada con éxito!</h2><p>Tu solicitud de ampliación de destacado fue enviada. Te notificaremos cuando sea aprobada.</p><button class="btn btn-primary" onclick="closeHighlightRequest()">Aceptar</button></section></div><style>.highlight-request-backdrop{position:fixed;inset:0;z-index:9999;background:#17203355;backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px}.highlight-request-backdrop[hidden]{display:none}.highlight-request-dialog{position:relative;background:white;border-radius:20px;padding:28px;text-align:center;max-width:420px;box-shadow:0 20px 60px #0003}.highlight-request-close{position:absolute;right:12px;top:8px;border:0;background:transparent;font-size:28px;cursor:pointer}.highlight-request-icon{margin:auto;width:58px;height:58px;border-radius:50%;background:#e5f7ed;color:#18834c;font-size:36px;display:grid;place-items:center}.highlight-request-dialog p{color:#586477}</style><script>function closeHighlightRequest(){document.getElementById('highlight-request-modal').hidden=true;}document.addEventListener('DOMContentLoaded',()=>{const flashes=[...document.querySelectorAll('.flash')];const success=flashes.some(f=>f.textContent.includes('Solicitud registrada. La extensión por 7 días requiere aprobación administrativa'));const pending=flashes.some(f=>f.textContent.includes('Ya tienes una solicitud de destacado pendiente'));if(success||pending){const modal=document.getElementById('highlight-request-modal');if(pending){modal.querySelector('h2').textContent='Tu solicitud ya está en revisión';modal.querySelector('p').textContent='Ya enviaste una solicitud para este aviso. Espera la respuesta de los administradores; te notificaremos cuando se resuelva.';}modal.hidden=false;}});</script>
+  <main class="container main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% set ns = namespace(has_visible=false) %}
+      {% for category, message in messages %}{% if message and message|trim %}{% set ns.has_visible=true %}{% endif %}{% endfor %}
+      {% if ns.has_visible %}
+        <div class="flash-messages">
+          {% for category, message in messages %}
+            {% if message and message|trim %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>PetHub · Proyecto EFSRT 2026 · Plataforma de mascotas perdidas y encontradas en Lima</p><nav class="footer-links" aria-label="Información legal"><a href="{{ url_for('politica_privacidad') }}">Privacidad</a><a href="{{ url_for('terminos_uso') }}">Términos de uso</a></nav>
+    </div>
+  </footer>
+
+  <style>
+    .footer-links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:12px}.footer-links a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+    .theme-toggle{border:1px solid var(--hub-line);background:var(--hub-card,#fff);border-radius:11px;padding:8px 10px;cursor:pointer;font-size:17px}
+    html[data-theme="dark"] body{background:#101827;color:#e6edf7}
+    html[data-theme="dark"] .header,html[data-theme="dark"] .footer{background:#172235;color:#e6edf7;border-color:#334155}
+    html[data-theme="dark"] .main{color:#e6edf7}
+    html[data-theme="dark"] .social-post,html[data-theme="dark"] .compose-card,html[data-theme="dark"] .right-card,html[data-theme="dark"] .side-profile,html[data-theme="dark"] .form-card,html[data-theme="dark"] .virtual-card,html[data-theme="dark"] .shop-product,html[data-theme="dark"] .shop-cart,html[data-theme="dark"] .community-card,html[data-theme="dark"] .community-post,html[data-theme="dark"] .admin-highlight-requests{background:#1b293d!important;color:#e6edf7!important;border-color:#334155!important}
+    html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] strong,html[data-theme="dark"] label{color:#f2f6fc}
+    html[data-theme="dark"] p,html[data-theme="dark"] small,html[data-theme="dark"] .subtitle,html[data-theme="dark"] .hint{color:#b6c4d7}
+    html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#111c2d;color:#f1f5f9;border-color:#475569}
+    html[data-theme="dark"] .side-link,html[data-theme="dark"] .nav-link{color:#e6edf7}
+    html[data-theme="dark"] .feed-welcome{background:linear-gradient(125deg,#26364d,#1b293d 68%,#25344b)}
+    html[data-theme="dark"] .feed-welcome h1{color:#f1f5f9}
+    html[data-theme="dark"] .post-description{color:#d5deeb}
+    html[data-theme="dark"] .profile-edit,html[data-theme="dark"] .profile-settings,html[data-theme="dark"] .profile-stat-grid article,html[data-theme="dark"] .profile-post-card,html[data-theme="dark"] .streak-stat,html[data-theme="dark"] .streak-panel,html[data-theme="dark"] .streak-badge,html[data-theme="dark"] .shop-product,html[data-theme="dark"] .shop-cart,html[data-theme="dark"] .map-tools,html[data-theme="dark"] .map-legend{background:#1b293d!important;color:#e6edf7!important;border-color:#334155!important}
+    html[data-theme="dark"] .streak-hero{background:linear-gradient(130deg,#26364d,#1b293d 60%,#223b37)!important;border-color:#334155!important}
+    html[data-theme="dark"] .streak-badge.unlocked{background:#493a22!important;border-color:#8b6b35!important}
+    html[data-theme="dark"] .profile-hero p,html[data-theme="dark"] .streak-panel p,html[data-theme="dark"] .streak-badge small{color:#bdcbe0!important}
+    html[data-theme="dark"] .profile-settings .settings-switch{border-color:#334155!important}
+    .theme-preference{display:flex;align-items:center;gap:8px;font-weight:700}
+    .theme-preference input{width:18px;height:18px}
+    /* PetHub dark theme refinement: consistent contrast on every module */
+    html[data-theme="dark"]{color-scheme:dark;--hub-bg:#111827;--hub-card:#1c2738;--hub-line:#34445b;--hub-muted:#a9b8cc;--hub-ink:#eaf0f8;}
+    html[data-theme="dark"] body{background:#111827!important;color:#eaf0f8!important}
+    html[data-theme="dark"] .main,html[data-theme="dark"] .container{color:#eaf0f8}
+    html[data-theme="dark"] .header{background:#172235!important;border-color:#34445b!important}
+    html[data-theme="dark"] .footer{background:#172235!important;color:#dce6f3!important}
+    html[data-theme="dark"] .social-layout .side-link,html[data-theme="dark"] .side-link{color:#dbe6f5!important}
+    html[data-theme="dark"] .side-link:hover,html[data-theme="dark"] .side-link.nav-active{background:#29384d!important;color:#ffd19a!important}
+    html[data-theme="dark"] .side-profile,html[data-theme="dark"] .right-card,html[data-theme="dark"] .compose-card,html[data-theme="dark"] .social-filter,html[data-theme="dark"] .social-post,html[data-theme="dark"] .feed-welcome,html[data-theme="dark"] .empty-social,html[data-theme="dark"] .profile-hero,html[data-theme="dark"] .profile-edit,html[data-theme="dark"] .profile-settings,html[data-theme="dark"] .profile-stat-grid article,html[data-theme="dark"] .profile-post-card,html[data-theme="dark"] .streak-stat,html[data-theme="dark"] .streak-panel,html[data-theme="dark"] .streak-badge,html[data-theme="dark"] .shop-product,html[data-theme="dark"] .shop-cart,html[data-theme="dark"] .inbox-page,html[data-theme="dark"] .private-chat-page,html[data-theme="dark"] .inbox-heading,html[data-theme="dark"] .community-card,html[data-theme="dark"] .community-post,html[data-theme="dark"] .form-card,html[data-theme="dark"] .virtual-card,html[data-theme="dark"] .admin-highlight-requests,html[data-theme="dark"] .map-tools,html[data-theme="dark"] .map-legend,html[data-theme="dark"] .shop-dialog,html[data-theme="dark"] .highlight-request-dialog{background:#1c2738!important;color:#eaf0f8!important;border-color:#34445b!important;box-shadow:0 8px 24px #0002}
+    html[data-theme="dark"] .feed-welcome{background:linear-gradient(125deg,#24364d,#1c2738 68%,#29364a)!important}
+    html[data-theme="dark"] .feed-welcome h1,html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3,html[data-theme="dark"] h4,html[data-theme="dark"] strong,html[data-theme="dark"] label{color:#f3f6fb!important}
+    html[data-theme="dark"] p,html[data-theme="dark"] small,html[data-theme="dark"] .subtitle,html[data-theme="dark"] .hint,html[data-theme="dark"] .muted,html[data-theme="dark"] .post-copy p{color:#b9c7d9!important}
+    html[data-theme="dark"] a{color:#f3b978}
+    html[data-theme="dark"] .compose-prompt,html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#121c2b!important;color:#f3f6fb!important;border-color:#465873!important}
+    html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#91a2b9!important}
+    html[data-theme="dark"] .filter-title button,html[data-theme="dark"] .btn-light{background:#2a3a50!important;color:#eaf0f8!important;border-color:#465873!important}
+    html[data-theme="dark"] .post-photo-link{background:#111c2b!important}
+    html[data-theme="dark"] .post-bottom,html[data-theme="dark"] .feed-social-actions,html[data-theme="dark"] .compose-actions,html[data-theme="dark"] .chat-list-card,html[data-theme="dark"] .private-chat-compose{border-color:#34445b!important}
+    html[data-theme="dark"] .private-chat-messages{background:#121c2b!important}
+    html[data-theme="dark"] .private-message-bubble{background:#26364b!important;color:#edf3fb!important;border-color:#40536d!important}
+    html[data-theme="dark"] .private-message-mine .private-message-bubble{background:#493a2d!important;border-color:#72583e!important}
+    html[data-theme="dark"] .streak-hero{background:linear-gradient(130deg,#29364a,#2a2940 55%,#1d3b38)!important;border-color:#465873!important}
+    html[data-theme="dark"] .streak-badge.unlocked{background:#493b27!important;border-color:#977442!important}
+    html[data-theme="dark"] .shop-emoji{background:#121c2b!important}
+    html[data-theme="dark"] .shop-emoji img{background:#fff!important}
+    html[data-theme="dark"] .map-panel{background:#1c2738!important;border-color:#34445b!important}
+    html[data-theme="dark"] .map-result-count,html[data-theme="dark"] .shop-image-note{color:#b9c7d9!important}
+    html[data-theme="dark"] .flash{background:#29364a!important;color:#f3f6fb!important;border-color:#465873!important}
+    html[data-theme="dark"] .fg-wrap{color:#f3f6fb!important}
+    @media(prefers-reduced-motion:reduce){html[data-theme="dark"] *,html[data-theme="dark"] *::before,html[data-theme="dark"] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  
+    /* Revisión 41: menú legible y cómodo en modo oscuro */
+    html[data-theme="dark"] .nav,html[data-theme="dark"] #pethub-nav{background:#172235!important;color:#dbe6f5!important;border:1px solid #3b4d66!important;box-shadow:0 16px 38px #0008!important}
+    html[data-theme="dark"] .nav a,html[data-theme="dark"] .nav .user-name{color:#cbd7e8!important}
+    html[data-theme="dark"] .nav .nav-link:hover,html[data-theme="dark"] .nav .nav-link.nav-active{background:#34445c!important;color:#ffd19a!important;border-color:#526783!important}
+    html[data-theme="dark"] .nav .btn,html[data-theme="dark"] .nav .btn-outline{background:#29384d!important;color:#f3d3ad!important;border-color:#526783!important}
+    html[data-theme="dark"] .side-link{background:transparent!important;color:#d3deed!important}
+    html[data-theme="dark"] .side-link:hover,html[data-theme="dark"] .side-link.active,html[data-theme="dark"] .side-link.nav-active{background:#304159!important;color:#ffd19a!important;border:1px solid #526783!important;box-shadow:0 2px 10px #0003!important}
+    html[data-theme="dark"] .nav-toggle,html[data-theme="dark"] .notification-bell{background:#26364b!important;color:#f2d4ae!important;border-color:#526783!important}
+</style>
+  <script>
+    // Inyecta token CSRF en formularios HTML y en sus peticiones AJAX.
+    const PETHUB_CSRF = {{ csrf_token|tojson }};
+    document.addEventListener('submit', function(ev){
+      const form=ev.target;
+      if(form && form.tagName==='FORM' && !form.querySelector('input[name="csrf_token"]')){
+        const token=document.createElement('input'); token.type='hidden'; token.name='csrf_token'; token.value=PETHUB_CSRF; form.appendChild(token);
+      }
+    }, true);
+    // Tema global, persistente en este navegador.
+    (function(){
+      const root=document.documentElement,btn=document.getElementById('theme-toggle');
+      let theme='light'; try{theme=localStorage.getItem('pethub_theme')||'light'}catch(e){}
+      root.dataset.theme=theme;
+      function paint(){if(btn){btn.textContent=theme==='dark'?'☀️':'🌙';btn.title=theme==='dark'?'Activar tema claro':'Activar tema oscuro';}}
+      btn?.addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';root.dataset.theme=theme;try{localStorage.setItem('pethub_theme',theme)}catch(e){}paint()});paint();
+    })();
+    // Likes: petición asíncrona delegada; no navega ni desplaza al inicio.
+    document.addEventListener('submit', async function(ev){
+      const form=ev.target.closest('.like-form'); if(!form)return; ev.preventDefault();
+      const btn=form.querySelector('button'); if(!btn)return; const scrollY=window.scrollY; btn.disabled=true;
+      try{const res=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'fetch'}});
+        if(res.ok){const data=await res.json();const span=btn.querySelector('span');if(span)span.textContent=data.likes;btn.classList.toggle('liked',!!data.liked);btn.dataset.liked=data.liked?'1':'0';}
+      }catch(err){console.warn('No se pudo registrar el like',err);}finally{btn.disabled=false;window.scrollTo({top:scrollY,behavior:'instant'});}
+    },true);
+    function togglePetHubMenu(){ const nav=document.getElementById('pethub-nav'); const btn=document.querySelector('.nav-toggle'); if(!nav||!btn)return; nav.classList.toggle('nav-open'); btn.setAttribute('aria-expanded',nav.classList.contains('nav-open')?'true':'false'); }
+    document.addEventListener('DOMContentLoaded', function () {
+      const splash = document.getElementById('splash');
+      const loader = document.getElementById('page-loader');
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isPrivateChatPage = {{ 'true' if request.endpoint == 'chat_privado' else 'false' }};
+
+      // Welcome splash: only once per browser session.
+      if (splash) {
+        let alreadySeen = false;
+        try { alreadySeen = sessionStorage.getItem('pethub_welcome_seen') === '1'; } catch (e) {}
+        if (alreadySeen) {
+          splash.classList.add('hide');
+        } else {
+          try { sessionStorage.setItem('pethub_welcome_seen', '1'); } catch (e) {}
+          setTimeout(() => splash.classList.add('hide'), 1600);
+        }
+      }
+
+      if (!loader) return;
+      function displayLoader() {
+        // Remove the hidden class first, so it cannot override the visible class.
+        loader.classList.remove('show', 'hide');
+        loader.classList.add('show');
+        const delay = reduceMotion ? 350 : 850;
+        setTimeout(() => {
+          loader.classList.remove('show');
+          loader.classList.add('hide');
+        }, delay);
+      }
+
+      // Display loader on page arrival only when a navigation/form set the flag.
+      let shouldShow = false;
+      try {
+        shouldShow = sessionStorage.getItem('pethub_loading_next') === '1';
+        sessionStorage.removeItem('pethub_loading_next');
+      } catch (e) {}
+      if (shouldShow && !isPrivateChatPage) displayLoader();
+      if (isPrivateChatPage) { try { sessionStorage.removeItem('pethub_loading_next'); } catch (e) {} }
+
+      if (!isPrivateChatPage) document.querySelectorAll('#pethub-nav a[href], .left-side a[href]').forEach(link => {
+        link.addEventListener('click', function (event) {
+          const href = link.getAttribute('href');
+          if (!href || href.startsWith('#') || link.target === '_blank' || link.hasAttribute('download')) return;
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          try { sessionStorage.setItem('pethub_loading_next', '1'); } catch (e) {}
+        });
+      });
+      // No activamos el loader en formularios, likes, carrito ni acciones rápidas.
+
+      // Notification stream: add an unread badge and toast without refreshing the page.
+      const alertCount = document.getElementById('nav-notification-count');
+      const toast = document.getElementById('live-alert-toast');
+      const alertLink = document.querySelector('a.notification-bell[href*="alertas"]');
+      if (alertLink && window.EventSource) {
+        const stream = new EventSource('/alertas/stream');
+        stream.onmessage = function (event) {
+          try {
+            const alertData = JSON.parse(event.data);
+            let badge = document.getElementById('nav-notification-count');
+            if (!badge && alertLink) { badge = document.createElement('b'); badge.id='nav-notification-count'; badge.className='bell-count'; alertLink.appendChild(badge); }
+            if (badge) { badge.style.display='inline-flex'; badge.textContent = (parseInt(badge.textContent||'0',10)+1).toString(); }
+            if (toast) { toast.textContent = alertData.mensaje || 'Tienes una nueva notificación'; toast.classList.add('show'); window.setTimeout(()=>toast.classList.remove('show'),4500); }
+          } catch (err) { console.warn('Aviso en vivo inválido',err); }
+        };
+      }
+    });
+  </script>
+
+{% if user %}<section class="pethub-support" id="pethub-support"><button class="support-toggle" onclick="toggleSupport()" aria-label="Abrir ayuda PetHub">💬 Ayuda PetHub</button><div class="support-panel" id="support-panel" hidden><header>🐾 Asistente PetHub <button onclick="toggleSupport()" aria-label="Cerrar">×</button></header><div class="support-messages" id="support-messages"><p class="support-bot">¡Hola! Puedo ayudarte a usar PetHub, publicar avisos, buscar mascotas, crear afiches y más.</p></div><form id="support-form"><input id="support-input" placeholder="¿Qué necesitas saber?" autocomplete="off" required><button>Enviar</button></form></div></section><script>function toggleSupport(){const p=document.getElementById('support-panel');p.hidden=!p.hidden;}document.getElementById('support-form')?.addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('support-input'),box=document.getElementById('support-messages'),q=input.value.trim();if(!q)return;box.insertAdjacentHTML('beforeend','<p class="support-user"></p>');box.lastElementChild.textContent=q;input.value='';const wait=document.createElement('p');wait.className='support-bot';wait.textContent='Consultando…';box.append(wait);try{const res=await fetch('{{ url_for("pethub_help_chat") }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':PETHUB_CSRF},body:JSON.stringify({message:q})});const data=await res.json();wait.textContent=data.answer||'No pude responder.';}catch(err){wait.textContent='No se pudo conectar. Intenta de nuevo.';}box.scrollTop=box.scrollHeight;});</script>{% endif %}
+
+
+<script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('form:not(#support-form)').forEach(form=>{form.addEventListener('invalid',ev=>{const el=ev.target;const label=el.closest('label');if(label){label.classList.add('field-invalid');let hint=label.querySelector('.validation-help');if(!hint){hint=document.createElement('small');hint.className='validation-help';hint.style.color='#b42320';hint.textContent=el.validity.valueMissing?'Este campo es obligatorio.':(el.validationMessage||'Revisa este campo.');label.appendChild(hint);} }},true);form.addEventListener('input',ev=>{if(ev.target.validity.valid){const label=ev.target.closest('label');label?.classList.remove('field-invalid');label?.querySelector('.validation-help')?.remove();}},true);});});</script>
+
+<script>
+// Preferencia local: pedir confirmación antes de acciones destructivas.
+document.addEventListener('submit',function(ev){
+ const form=ev.target;if(!(form instanceof HTMLFormElement))return;
+ let enabled=true;try{enabled=localStorage.getItem('pethub-confirm-actions')!=='0';}catch(e){}
+ if(!enabled)return;
+ const action=(form.querySelector('input[name="action"]')?.value||form.querySelector('button[name="action"]')?.value||'').toLowerCase();
+ const buttonText=(ev.submitter?.textContent||'').trim().toLowerCase();
+ const destructive=/^(delete|remove|eliminar|borrar|cancel|cancelar|close|cerrar|leave|salir)$/.test(action)||/eliminar|borrar definitivamente|cancelar pedido|cerrar reporte|salir del grupo/.test(buttonText);
+ if(destructive&&!window.confirm('¿Estás seguro de que deseas continuar? Esta acción puede no tener marcha atrás.')){ev.preventDefault();ev.stopImmediatePropagation();}
+},true);
+</script>
+
+</body>
+</html>

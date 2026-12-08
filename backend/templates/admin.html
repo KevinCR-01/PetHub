@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Moderación{% endblock %}
+
+{% block content %}
+<h1>Panel de moderación</h1>
+<section class="admin-highlight-requests">
+  <h2>👥 Usuarios registrados</h2>
+  <p class="hint">Lista privada para administración. Solo envía novedades a quienes aceptaron recibirlas por correo.</p>
+  <div class="table-responsive"><table class="admin-table"><thead><tr><th>Nombre</th><th>Correo</th><th>Registro</th><th>Novedades por correo</th></tr></thead><tbody>
+  {% for u in usuarios_registrados %}<tr><td>{{ u.nombre }}</td><td>{{ u.correo }}</td><td>{{ u.fecha_registro[:10] }}</td><td>{% if u.marketing_opt_in %}Aceptó{% else %}No aceptó{% endif %}</td></tr>{% else %}<tr><td colspan="4">Todavía no hay usuarios.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="admin-highlight-requests">
+  <h2>Solicitudes de publicaciones destacadas</h2>
+  <p class="hint">Aprueba o rechaza solicitudes de ampliación gratuita; el usuario recibirá una notificación.</p>
+  {% for sol in solicitudes_destacado %}
+    <div class="highlight-request-row">
+      <div><strong>#{{ sol.id_reporte }} · {{ sol.nombre_mascota or sol.especie }}</strong><br><span class="meta">Solicitante: {{ sol.solicitante }} · {{ sol.fecha_solicitud[:16].replace('T',' ') }}</span></div>
+      <div class="request-actions">
+        <form method="post" action="{{ url_for('resolver_destacado', id_solicitud=sol.id_solicitud, accion='aprobar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-primary" type="submit">Aprobar +7 días</button></form>
+        <form method="post" action="{{ url_for('resolver_destacado', id_solicitud=sol.id_solicitud, accion='rechazar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><textarea name="motivo_rechazo" rows="2" maxlength="500" required placeholder="Motivo para el usuario (obligatorio)"></textarea><button class="btn btn-sm btn-outline" type="submit">Rechazar y notificar</button></form>
+      </div>
+    </div>
+  {% else %}
+    <p class="empty">No hay solicitudes pendientes.</p>
+  {% endfor %}
+</section>
+
+
+<section class="admin-highlight-requests"><h2>💳 Solicitudes VIP pendientes · Yape</h2><p class="hint">Verifica en tu cuenta que el dinero llegó antes de aprobar. La aprobación destaca el aviso durante 30 días.</p>{% for p in pagos_vip_pendientes %}<div class="highlight-request-row"><div><strong>{{ p.nombre }} · {{ p.nombre_mascota or p.especie }} · S/ {{ '%.2f'|format(p.monto) }}</strong><br><span class="meta">{{ p.correo }} · Aviso #{{ p.id_reporte }} · {{ p.creado[:16].replace('T',' ') }}</span><br><a target="_blank" rel="noopener" href="https://wa.me/?text={{ ('Hola '+p.nombre+', estoy revisando tu solicitud VIP del aviso #'+p.id_reporte|string)|urlencode }}">Abrir WhatsApp</a></div><div class="request-actions"><form method="post" action="{{ url_for('resolver_pago_vip',id_pago_vip=p.id_pago_vip,accion='aprobar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-primary">Confirmé el pago · Aprobar VIP</button></form><form method="post" action="{{ url_for('resolver_pago_vip',id_pago_vip=p.id_pago_vip,accion='rechazar') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><textarea name="motivo_rechazo" rows="2" maxlength="500" required placeholder="Ej.: Falta completar S/ 5 del pago. Escribe al administrador para coordinar."></textarea><button class="btn btn-sm btn-outline">Rechazar y notificar</button></form></div></div>{% else %}<p class="empty">No hay solicitudes VIP pendientes.</p>{% endfor %}</section>
+
+
+<section class="admin-highlight-requests"><h2>💳 Pagos de suscripción pendientes</h2><p class="hint">Verifica el comprobante adjunto antes de aprobar. Cada aprobación activa 30 días.</p>{% for p in pagos_pendientes %}<div class="highlight-request-row"><div><strong>{{ p.nombre }} · S/ {{ '%.2f'|format(p.monto) }}</strong><br><span class="meta">{{ p.correo }} · {{ p.creado[:16].replace('T',' ') }} · <a href="{{ url_for('ver_comprobante_suscripcion',filename=p.comprobante) }}" target="_blank">Ver comprobante</a></span></div><div class="request-actions"><form method="post" action="{{ url_for('resolver_pago_suscripcion',id_pago=p.id_pago,accion='aprobar') }}"><button class="btn btn-sm btn-primary">Aprobar 30 días</button></form><form method="post" action="{{ url_for('resolver_pago_suscripcion',id_pago=p.id_pago,accion='rechazar') }}"><button class="btn btn-sm btn-outline">Rechazar</button></form></div></div>{% else %}<p class="empty">No hay pagos pendientes.</p>{% endfor %}</section>
+<section class="admin-highlight-requests"><h2>📦 Pedidos de la tienda</h2><p class="hint">Consulta pedidos y actualiza su estado de preparación o entrega.</p>{% for o in pedidos %}<div class="highlight-request-row"><div><strong>Pedido #{{ o.id_pedido }} · S/ {{ '%.2f'|format(o.total) }}</strong><br><span class="meta">{{ o.nombre }} · {{ o.correo }} · {{ o.fecha[:16].replace('T',' ') }}<br>{{ o.productos }}</span></div><div class="request-actions"><form method="post" action="{{ url_for('actualizar_estado_pedido',id_pedido=o.id_pedido) }}"><select name="estado"><option value="pendiente de comprobante" {% if o.estado=='pendiente de comprobante' %}selected{% endif %}>Pendiente de comprobante</option><option value="pagado" {% if o.estado=='pagado' %}selected{% endif %}>Pagado</option><option value="preparando" {% if o.estado=='preparando' %}selected{% endif %}>Preparando</option><option value="en_camino" {% if o.estado=='en_camino' %}selected{% endif %}>En camino</option><option value="entregado" {% if o.estado=='entregado' %}selected{% endif %}>Entregado</option><option value="cancelado" {% if o.estado=='cancelado' %}selected{% endif %}>Cancelado</option></select><button class="btn btn-sm btn-primary" type="submit">Actualizar</button></form></div></div>{% else %}<p class="empty">Todavía no hay pedidos.</p>{% endfor %}</section>
+<section class="admin-highlight-requests"><h2>🛡️ Verificación manual de cuentas</h2><p class="hint">La verificación automática por email/SMS requiere configurar un proveedor de correo y SMS. Mientras tanto, administración puede validar la identidad por sus canales de atención.</p>{% for u in usuarios_verificacion %}<div class="highlight-request-row"><div><strong>{{ u.nombre }}</strong><br><span class="meta">{{ u.correo }} · {{ u.telefono }}</span></div><div class="request-actions">{% if not u.correo_verificado %}<form method="post" action="{{ url_for('verificar_usuario',id_usuario=u.id_usuario,campo='correo_verificado') }}"><button class="btn btn-sm">Marcar correo verificado</button></form>{% endif %}{% if not u.telefono_verificado %}<form method="post" action="{{ url_for('verificar_usuario',id_usuario=u.id_usuario,campo='telefono_verificado') }}"><button class="btn btn-sm">Marcar teléfono verificado</button></form>{% endif %}</div></div>{% else %}<p class="empty">No hay cuentas pendientes.</p>{% endfor %}</section>
+<section class="admin-highlight-requests"><h2>🚩 Denuncias pendientes</h2>{% for d in denuncias %}<div class="highlight-request-row"><div><strong>Reporte #{{ d.id_reporte }} · {{ d.nombre_mascota or d.especie }}</strong><br><span class="meta">{{ d.motivo }} · {{ d.detalle }} · Denunciante: {{ d.denunciante }}</span></div><div class="request-actions"><form method="post" action="{{ url_for('resolver_denuncia',id_denuncia=d.id_denuncia,accion='revisada') }}"><button class="btn btn-sm">Marcar revisada</button></form><form method="post" action="{{ url_for('resolver_denuncia',id_denuncia=d.id_denuncia,accion='ocultar') }}"><button class="btn btn-sm btn-outline">Ocultar reporte</button></form></div></div>{% else %}<p class="empty">No hay denuncias pendientes.</p>{% endfor %}</section>
+<p class="subtitle">Cambia el estado de los avisos (activo / observado / cerrado).</p>
+
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Tipo</th>
+      <th>Mascota</th>
+      <th>Autor</th>
+      <th>Distrito</th>
+      <th>Estado</th>
+      <th>Acción</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in reportes %}
+      <tr>
+        <td>{{ r.id_reporte }}</td>
+        <td><span class="badge badge-{{ r.tipo }}">{{ r.tipo }}</span></td>
+        <td>{{ r.nombre_mascota or r.especie }}</td>
+        <td>{{ r.autor }}</td>
+        <td>{{ r.distrito_nombre }}</td>
+        <td><span class="estado estado-{{ r.estado }}">{{ r.estado }}</span></td>
+        <td>
+          <form method="post" action="{{ url_for('cambiar_estado', id_reporte=r.id_reporte) }}" class="inline-form">
+            <select name="estado">
+              <option value="activo" {% if r.estado == 'activo' %}selected{% endif %}>activo</option>
+              <option value="observado" {% if r.estado == 'observado' %}selected{% endif %}>observado</option>
+              <option value="cerrado" {% if r.estado == 'cerrado' %}selected{% endif %}>cerrado</option>
+            </select>
+            <button type="submit" class="btn btn-sm">Cambiar</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
